@@ -144,6 +144,10 @@ header{
 .b-up{background:#e3f5ec;color:#1a7040;}
 .b-dn{background:#fbeaea;color:#a02020;}
 .b-rv{background:#fef1e2;color:#955010;}
+.b-st{background:#eef0f3;color:#5a6474;}
+.b-ex{background:#e9eef8;color:#3c5384;}
+.st-src{margin:6px 0 10px;line-height:1.5}
+.st-why{font-size:.76rem;color:#5a6474;background:#f4f6f9;border-radius:8px;padding:7px 10px;margin-bottom:8px;line-height:1.45}
 .sec-lbl{font-size:.65rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted2);margin:12px 0 7px;display:block;}
 .divider{display:flex;align-items:center;gap:9px;margin:12px 0;}
 .divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--border);}
@@ -519,7 +523,7 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
 .sidebar::-webkit-scrollbar-thumb{background:rgba(107,122,153,.25);border-radius:4px;}
 .sidebar::-webkit-scrollbar-thumb:hover{background:rgba(107,122,153,.45);}
 /* Status pills: subtle ring */
-.b-up,.b-rv,.b-dn{box-shadow:inset 0 0 0 1px rgba(0,0,0,.05);}
+.b-up,.b-rv,.b-dn,.b-st,.b-ex{box-shadow:inset 0 0 0 1px rgba(0,0,0,.05);}
 /* Modal entrance */
 @keyframes modalIn{from{opacity:0;transform:translateY(10px) scale(.98);}to{opacity:1;transform:none;}}
 .modal-inner{animation:modalIn .2s ease;}
@@ -754,6 +758,7 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
   <div class="adm-nav">
     <button class="anav on" onclick="aN(this,'overview')">Overview</button>
     <button class="anav" onclick="aN(this,'eruvin')">Eiruvin</button>
+    <button class="anav" onclick="aN(this,'groups')">Groups &amp; status</button>
     <button class="anav" onclick="aN(this,'users')">Users</button>
     <button class="anav" onclick="aN(this,'contractors')">Contractors</button>
     <button class="anav" onclick="aN(this,'shuls')">Shuls</button>
@@ -1071,6 +1076,15 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
             <input type="hidden" id="zoneStatus" value="up">
           </div>
           <div class="fg"><label class="lbl">Public Note <span style="font-size:.68rem;color:var(--muted)">(shown on map)</span></label><input class="fi" id="zoneNote" placeholder="e.g. Check with your rav before Shabbos"></div>
+          <div class="fg"><label class="lbl">Weekly status</label>
+            <select class="fi" id="zoneMode">
+              <option value="tracked">Tracked on MyEiruv: someone sets Up/Down each week</option>
+              <option value="external">Not tracked here: show where to check</option>
+            </select>
+            <div style="font-size:.68rem;color:var(--muted);margin-top:4px">An Up that isn’t re-confirmed within 7 days shows as “Not confirmed this week”.</div></div>
+          <div class="fg"><label class="lbl">Status website <span style="font-size:.68rem;color:var(--muted)">(where people can check this week’s status)</span></label><input class="fi" id="zoneStatusUrl" placeholder="e.g. eiruvofmonsey.org/status"></div>
+          <div class="fg"><label class="lbl">Status hotline</label><input class="fi" id="zoneHotline" placeholder="e.g. 845-555-1234"></div>
+          <div class="fg"><label class="lbl">Group <span style="font-size:.68rem;color:var(--muted)">(eiruvin under one supervision; manage them together in Admin → Groups)</span></label><input class="fi" id="zoneGroup" list="zoneGroupList" placeholder="e.g. Eiruv of Monsey"><datalist id="zoneGroupList"></datalist></div>
           <div class="fg">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
               <label class="lbl" style="margin:0">Boundary Notes</label>
@@ -1159,7 +1173,66 @@ const GROUTES_KEY='AIzaSyDnJ0h-tN_c8WG8CBE8DBZJC0DIMW6C3V8'; // Also add as GOOG
 // Anthropic key is stored securely in Cloudflare Worker
 mapboxgl.accessToken=TOKEN;
 const PROX='-74.006,40.712';
-const SCOL={up:'#22a865',review:'#e08020',down:'#d94040'};
+const SCOL={up:'#22a865',review:'#e08020',down:'#d94040',stale:'#8a94a6',ext:'#5b6f95'};
+/* What status to SHOW for a zone. The stored status alone is never trusted as current:
+   'up'     Up, confirmed within the last STATUS_FRESH_DAYS days
+   'stale'  marked Up, but nobody re-confirmed it this week
+   'ext'    MyEiruv does not track this eruv's weekly status (check its own source)
+   'review' under review
+   'down'   down (always shown, however old) */
+var STATUS_FRESH_DAYS=7;
+function stOf(z){
+  if(!z)return 'review';
+  if(z.status==='down')return 'down';
+  if(z.statusMode==='external')return 'ext';
+  if(z.status==='up'){
+    var t=z.statusAt?Date.parse(z.statusAt):NaN;
+    return (!isNaN(t)&&Date.now()-t<=STATUS_FRESH_DAYS*864e5)?'up':'stale';
+  }
+  return 'review';
+}
+var ST_LBL={up:'Up & Kosher',review:'Under Review',down:'Down',stale:'Not confirmed this week',ext:'Check with the eiruv'};
+var ST_SHORT={up:'Up',review:'Under Review',down:'Down',stale:'Not confirmed',ext:'Check status'};
+var ST_BADGE={up:'b-up',review:'b-rv',down:'b-dn',stale:'b-st',ext:'b-ex'};
+var ST_DOT={up:'🟢',review:'🟡',down:'🔴',stale:'⚪',ext:'🔵'};
+var ST_ICON={up:'✅',review:'⚠️',down:'❌',stale:'⏳',ext:'ℹ️'};
+function _stEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function _stHref(u){u=String(u||'').trim();return /^https?:\/\//i.test(u)?u:'https://'+u;}
+function _stHost(u){try{return new URL(_stHref(u)).host.replace(/^www\./,'');}catch(_){return String(u||'');}}
+// "Confirmed Fri, Nov 27, 2:10 PM by Yossi" (from the machine timestamp), else the older text stamp
+function confirmedText(z){
+  if(!z)return '';
+  var t=z.statusAt?Date.parse(z.statusAt):NaN;
+  if(isNaN(t))return z.lastChecked?'Last updated '+z.lastChecked:'';
+  var d=new Date(t).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  return (z.status==='down'?'Marked down ':'Confirmed ')+d+(z.checkedBy?' by '+z.checkedBy:'');
+}
+// Where to check this eruv's weekly status: its website and/or hotline
+function statusSourceHtml(z,small){
+  if(!z||(!z.statusUrl&&!z.hotline))return '';
+  var fs=small?'.74rem':'.8rem';
+  var parts=[];
+  if(z.statusUrl)parts.push('<a href="'+_stEsc(_stHref(z.statusUrl))+'" target="_blank" rel="noopener" style="color:var(--blue);font-weight:600;text-decoration:none">'+_stEsc(_stHost(z.statusUrl))+' ↗</a>');
+  if(z.hotline)parts.push('<a href="tel:'+_stEsc(String(z.hotline).replace(/[^0-9+]/g,''))+'" style="color:var(--blue);font-weight:600;text-decoration:none">☎ '+_stEsc(z.hotline)+'</a>');
+  return '<div class="st-src" style="font-size:'+fs+'">'+(stOf(z)==='ext'?'Weekly status: ':'Check this week’s status: ')+parts.join(' · ')+'</div>';
+}
+// One line explaining a status that isn't a plain Up/Down
+function statusExplain(z){
+  var s=stOf(z);
+  if(s==='ext')return 'MyEiruv does not track this eiruv’s weekly status. Check with the eiruv before Shabbos.';
+  if(s==='stale')return 'Last marked up, but not re-confirmed in the past '+STATUS_FRESH_DAYS+' days. Check with the eiruv.';
+  return '';
+}
+// Re-colour zones whose status expired while the page is open
+function refreshStatusViews(){
+  (S.eruvin||[]).forEach(function(e){
+    var c=SCOL[stOf(e)]||'#888';
+    try{map.setPaintProperty('eruv-'+e.id+'-line','line-color',c);map.setPaintProperty('eruv-'+e.id+'-fill','fill-color',c);}catch(_){}
+  });
+  try{renderEruvList();}catch(_){}
+  try{renderStatus();}catch(_){}
+}
+setInterval(refreshStatusViews,10*60*1000);
 let S={user:null,eruvin:[],shuls:[],resultEruv:null,mapFs:false,alerts:[],acData:{},acFocused:{},routeStart:null,routeEnd:null,exclMode:false,editTargetId:null,curExcl:[],curAdj:[],routeLayerId:null,exitLayerIds:[],lastCoords:null};
 const BASE_ERUVIN=[];
 var _deletedIds=(function(){try{return JSON.parse(localStorage.getItem('myeiruv_deleted')||'[]');}catch(_){return [];}}());
@@ -1176,7 +1249,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1127.0319]');
+console.log('[MyEiruv build v1201.0528]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -1230,7 +1303,7 @@ function _ring(c){
   return (a[0]===b[0]&&a[1]===b[1])?c:c.concat([a]);
 }
 function addEruvToMap(e){
-  const sid='eruv-'+e.id,col=SCOL[e.status]||'#888';
+  const sid='eruv-'+e.id,col=SCOL[stOf(e)]||'#888';
 
   // Multi-section zones (like Monsey) — render sections as colored fills
   if(e.sections&&e.sections.length){
@@ -1302,16 +1375,16 @@ function showEruvPopup(e,ev){
     try{findAllEiruvim(ll[0],ll[1]).forEach(function(z){if(list.indexOf(z)<0)list.push(z);});}catch(_){}
   }
   var rows=list.map(function(z){
-    var col=SCOL[z.status]||'#888';
-    var lbl={up:'Up & Kosher',review:'Under Review',down:'Down'}[z.status]||z.status||'';
-    var sub=[z.city,z.lastChecked].filter(Boolean).map(_zbEsc).join(' · ');
+    var st=stOf(z),col=SCOL[st]||'#888';
+    var lbl=ST_LBL[st]||'';
+    var sub=[z.city,confirmedText(z)].filter(Boolean).map(_zbEsc).join(' · ');
     var excl=ll&&inExcl(ll[0],ll[1],z);
     return '<div class="zb-row">'
       +'<span class="zb-dot" style="background:'+col+'"></span>'
       +'<div class="zb-main"><div class="zb-name">'+_zbEsc(z.name)+'</div>'
       +'<div class="zb-sub"><span style="color:'+col+';font-weight:600">'+lbl+'</span>'+(sub?' · '+sub:'')+'</div>'
       +(excl?'<div class="zb-warn">This spot is cut out of the eiruv (karpaf / exclusion)</div>':'')
-      +(z.hotline?'<a class="zb-tel" href="tel:'+_zbEsc(z.hotline)+'">☎ '+_zbEsc(z.hotline)+'</a>':'')
+      +(statusSourceHtml(z,true)||'')
       +'</div>'
       +'<button class="zb-more" data-z="'+_zbEsc(z.id)+'" onclick="hideZoneBanner();openZoneDetail(this.dataset.z)">Details</button>'
       +'</div>';
@@ -1728,14 +1801,13 @@ function showLocationStatus(lng,lat){
   if(!all.length){toast('You are not inside any known eiruv','err');return;}
   if(all.length===1){
     var e=all[0];
-    var lbl={up:'✅ Up & Kosher',review:'⚠️ Under Review',down:'❌ Down'}[e.status]||e.status;
-    toast(e.name+': '+lbl,'ok');
+    toast(e.name+': '+ST_ICON[stOf(e)]+' '+ST_LBL[stOf(e)],stOf(e)==='up'?'ok':'warn');
     return;
   }
   // Multiple eiruvim - show which are up
-  var up=all.filter(function(e){return e.status==='up';});
+  var up=all.filter(function(e){return stOf(e)==='up';});
   var msg='You are in '+all.length+' eiruvim:\n'+all.map(function(e){
-    var icon={up:'✅',review:'⚠️',down:'❌'}[e.status]||'•';
+    var icon=ST_ICON[stOf(e)]||'•';
     return icon+' '+e.name;
   }).join('\n');
   if(up.length===all.length){toast('You are in '+all.length+' eiruvim — all up ✅','ok');}
@@ -1745,8 +1817,8 @@ function showLocationStatus(lng,lat){
   var detail='<div style="padding:14px 16px;font-size:.82rem;">'
     +'<div style="font-weight:700;color:var(--navy);margin-bottom:10px;">📍 Your Location — '+all.length+' Eiruvim</div>'
     +all.map(function(e){
-      var dot={up:'🟢',review:'🟡',down:'🔴'}[e.status]||'⚪';
-      var lbl={up:'Up & Kosher',review:'Under Review',down:'Down'}[e.status]||e.status;
+      var dot=ST_DOT[stOf(e)]||'⚪';
+      var lbl=ST_LBL[stOf(e)];
       return '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);">'
         +'<div style="font-weight:600;">'+e.name+'</div>'
         +'<div>'+dot+' '+lbl+'</div>'
@@ -1770,7 +1842,7 @@ function _carryGroups(){
   // "conf": up eiruvin joined by confirmed links. "any": every eiruv that is not
   // down, through any link. A down eiruv joins nothing, so it breaks a chain.
   var mk=function(strict){
-    var p={},ok=function(z){return z&&(strict?z.status==='up':z.status!=='down');};
+    var p={},ok=function(z){return z&&(strict?stOf(z)==='up':stOf(z)!=='down');};
     S.eruvin.forEach(function(z){if(ok(z))p[z.id]=z.id;});
     var f=function(x){while(p[x]!==x){p[x]=p[p[x]];x=p[x];}return x;};
     S.eruvin.forEach(function(z){
@@ -1790,13 +1862,13 @@ function _carryGroups(){
    'down' the eiruv here is down   'other' not connected to the start   'out' no eiruv */
 function _carryJudge(lng,lat){
   var all0=findAllEiruvim(lng,lat), g=_carryGroups();
-  var start=all0.filter(function(z){return z.status!=='down';});
+  var start=all0.filter(function(z){return stOf(z)!=='down';});
   var conf={},any={};
   start.forEach(function(z){var c=g.conf(z.id);if(c)conf[c]=1;var a=g.any(z.id);if(a)any[a]=1;});
   var fn=function(x,y){
     var all=findAllEiruvim(x,y);
     if(!all.length)return 'out';
-    var zs=all.filter(function(z){return z.status!=='down';});
+    var zs=all.filter(function(z){return stOf(z)!=='down';});
     if(!zs.length)return 'down';
     if(!start.length)return 'other';
     if(zs.some(function(z){var c=g.conf(z.id);return c&&conf[c];}))return 'ok';
@@ -1936,15 +2008,14 @@ function checkPoint(lng,lat,label){
   card.className='result-card on '+(inside?'ins':'out');
   document.getElementById('resIco').textContent=inside?'✅':'❌';
   if(allInside.length>1){
-    var upCount=allInside.filter(function(e){return e.status==='up';}).length;
+    var upCount=allInside.filter(function(e){return stOf(e)==='up';}).length;
     document.getElementById('resTitle').textContent='Inside '+allInside.length+' Eiruvim';
     document.getElementById('resSub').innerHTML=allInside.map(function(e){
-      var dot={up:'🟢',review:'🟡',down:'🔴'}[e.status]||'⚪';
-      return dot+' '+e.name;
+      return (ST_DOT[stOf(e)]||'⚪')+' '+e.name+' <span style="font-size:.72rem;color:var(--muted)">('+ST_SHORT[stOf(e)]+')</span>';
     }).join('<br>');
   } else {
     document.getElementById('resTitle').textContent=inside?'Inside the Eiruv':'Outside the Eiruv';
-    document.getElementById('resSub').textContent=inside?'Within '+inside.name:'Not within any known eiruv boundary';
+    document.getElementById('resSub').innerHTML=inside?'Within '+_stEsc(inside.name)+' · <span style="color:'+SCOL[stOf(inside)]+';font-weight:600">'+ST_LBL[stOf(inside)]+'</span>'+(stOf(inside)!=='up'?statusSourceHtml(inside,true):''):'Not within any known eiruv boundary';
   }
   document.getElementById('seeFullBtn').style.display=inside?'flex':'none';
   document.getElementById('planRouteBtn').style.display=inside?'flex':'none';
@@ -2245,7 +2316,7 @@ function planRoute(){
       if(cur&&zs.indexOf(cur)>=0)return;
       var pick=zs.find(function(z){var c=gr.conf(z.id);return c&&judge.conf[c];})
              ||zs.find(function(z){var a=gr.any(z.id);return a&&judge.any[a];})
-             ||zs.find(function(z){return z.status!=='down';})||zs[0]||null;
+             ||zs.find(function(z){return stOf(z)!=='down';})||zs[0]||null;
       cur=pick;
       seq.push({z:pick,i:i});
     });
@@ -2256,7 +2327,7 @@ function planRoute(){
     var seqHtml='';
     if(seq.length&&(seq.length>1||seq[0].z)){
       var items=seq.map(function(s,k){
-        var stTag=!s.z?'':s.z.status==='down'?' <span class="rs-dn">DOWN</span>':s.z.status==='review'?' <span class="rs-rv">under review</span>':'';
+        var _zs=s.z?stOf(s.z):'';var stTag=!s.z?'':_zs==='down'?' <span class="rs-dn">DOWN</span>':_zs!=='up'?' <span class="rs-rv">'+ST_SHORT[_zs].toLowerCase()+'</span>':'';
         var nm=s.z?'<strong>'+s.z.name+'</strong>'+stTag:'<strong style="color:#c0392b">outside any eiruv</strong>';
         if(k===0)return '<li>'+(s.z?'Start in '+nm:'Start '+nm)+'</li>';
         var prev=seq[k-1].z, note='';
@@ -2267,7 +2338,7 @@ function planRoute(){
           if(st==='down')note=' <span style="color:#c0392b">— this eiruv is down: carrying not permitted</span>';
           else if(st==='other')note=' <span style="color:#c0392b">— not connected to where you started: carrying not permitted</span>';
           else if(l&&!l.confirmed)note=' <span style="color:#b7791f">— connection not yet confirmed by the mashgiach</span>';
-          else if(st==='check')note=' <span style="color:#b7791f">— '+(s.z.status==='review'?'not confirmed up':'reached through a connection not yet confirmed')+'</span>';
+          else if(st==='check')note=' <span style="color:#b7791f">— '+(stOf(s.z)!=='up'?(stOf(s.z)==='ext'?'status not tracked here, check with the eiruv':stOf(s.z)==='stale'?'not confirmed this week':'not confirmed up'):'reached through a connection not yet confirmed')+'</span>';
           else note=' <span style="color:#1a7f4b">— connected</span>';
         }
         return '<li>'+(s.z?'Into '+nm+note:'<strong style="color:#c0392b">Leaves the eiruv</strong> — carrying not permitted on this stretch')+'</li>';
@@ -2334,7 +2405,7 @@ function planRoute(){
     var rely=routeZones.size>1?' You may carry from one eiruv into the next only if you rely on each of them.':'';
     var reviewNames=[],unconf=[];
     seq.forEach(function(s,k){
-      if(s.z&&s.z.status==='review'&&reviewNames.indexOf(s.z.name)<0)reviewNames.push(s.z.name);
+      if(s.z&&stOf(s.z)!=='up'&&stOf(s.z)!=='down'&&reviewNames.indexOf(s.z.name)<0)reviewNames.push(s.z.name);
       if(k&&s.z&&seq[k-1].z){var l=_carryLink(seq[k-1].z,s.z);if(l&&!l.confirmed)unconf.push(seq[k-1].z.name+' ↔ '+s.z.name);}
     });
     if(!judge.start.length){
@@ -2345,7 +2416,7 @@ function planRoute(){
     }
     else if(allIn&&anyCheck){
       var why2=[];
-      if(reviewNames.length)why2.push('<strong>'+reviewNames.join(', ')+'</strong> '+(reviewNames.length>1?'are':'is')+' under review, not confirmed up');
+      if(reviewNames.length)why2.push('<strong>'+reviewNames.join(', ')+'</strong> '+(reviewNames.length>1?'are':'is')+' not confirmed up this week');
       if(unconf.length)why2.push('the connection '+unconf.join(', ')+' has not been confirmed by the mashgiach');
       alertHtml='<div class="route-alert ra-warn">⚠️ Not confirmed: '+(why2.join('; ')||'part of the route depends on an eiruv or connection that is not confirmed')+' (amber on the map). Do not rely on it until confirmed.'+rely+'</div>';
     }
@@ -2474,13 +2545,12 @@ function checkHereStatus(){
     var lng=pos.coords.longitude,lat=pos.coords.latitude;
     var here=S.eruvin.filter(function(e){return e.coords&&pip(lng,lat,e.coords)&&!inExcl(lng,lat,e);});
     if(!here.length){box.style.display='none';return;}
-    var sl={up:'✅ Up & Kosher',review:'⚠️ Under Review',down:'❌ Down'};
     var html='<div style="font-weight:700;color:var(--navy);margin-bottom:6px;">📍 You are in:</div>';
     html+=here.map(function(e){
       return '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid rgba(0,0,0,.06)">'
         +'<div><div style="font-weight:600;font-size:.82rem;">'+e.name+'</div>'
         +'<div style="font-size:.7rem;color:var(--muted);">'+e.city+'</div></div>'
-        +'<span class="badge '+(e.status==='up'?'b-up':e.status==='down'?'b-dn':'b-rv')+'">'+(sl[e.status]||e.status)+'</span>'
+        +'<span class="badge '+ST_BADGE[stOf(e)]+'">'+ST_SHORT[stOf(e)]+'</span>'
         +'</div>';
     }).join('');
     box.innerHTML=html;
@@ -2489,9 +2559,9 @@ function checkHereStatus(){
 }
 function renderStatus(f){
   f=f||'all';
-  var list=f==='all'?S.eruvin:S.eruvin.filter(function(e){return e.status===f;});
-  var SL={up:'Up ✓',review:'Under Review',down:'Down'},BC={up:'b-up',review:'b-rv',down:'b-dn'},MSG={up:'Eiruv is kosher for this Shabbos.',review:'Rabbinical review in progress.',down:'Repairs underway.'};
-  document.getElementById('statusList').innerHTML=list.map(function(e){return '<div class="upd" onclick="flyTo(['+e.center+'],\''+e.name+'\')">'+'<div class="upd-hd"><span class="upd-nm">'+e.name+'</span><span class="badge '+BC[e.status]+'">'+SL[e.status]+'</span></div>'+'<div class="upd-tm">'+e.city+(e.lastChecked?' · '+e.lastChecked:'')+(e.checkedBy?' · '+e.checkedBy:'')+'</div>'+'<div class="upd-msg">'+(e.note||MSG[e.status])+'</div></div>';}).join('')||'<div style="text-align:center;color:var(--muted);padding:18px;font-size:.8rem">No results.</div>';
+  var list=f==='all'?S.eruvin:S.eruvin.filter(function(e){var s=stOf(e);return f==='review'?(s==='review'||s==='stale'||s==='ext'):s===f;});
+  var SL=ST_SHORT,MSG={up:'Confirmed up this week.',review:'Rabbinical review in progress.',down:'Not kosher. Do not carry.',stale:'Not re-confirmed this week. Check with the eiruv.',ext:'Status not tracked on MyEiruv. Check with the eiruv.'};
+  document.getElementById('statusList').innerHTML=list.map(function(e){return '<div class="upd" onclick="flyTo(['+e.center+'],\''+e.name+'\')">'+'<div class="upd-hd"><span class="upd-nm">'+e.name+'</span><span class="badge '+ST_BADGE[stOf(e)]+'">'+SL[stOf(e)]+'</span></div>'+'<div class="upd-tm">'+(e.city||'')+(confirmedText(e)?' · '+confirmedText(e):'')+'</div>'+'<div class="upd-msg">'+(e.note||MSG[stOf(e)])+'</div>'+statusSourceHtml(e,true)+'</div>';}).join('')||'<div style="text-align:center;color:var(--muted);padding:18px;font-size:.8rem">No results.</div>';
 }
 setTimeout(function(){
   if(window._zonesLoaded||(S&&S.eruvin&&S.eruvin.length))return;
@@ -2500,7 +2570,6 @@ setTimeout(function(){
   try{if(typeof renderStatus==='function')renderStatus('all');}catch(_){}
 },15000);
 function renderEruvList(){
-  var BC={up:'b-up',review:'b-rv',down:'b-dn'},BL={up:'Up',review:'Under Review',down:'Down'};
   if(!S.eruvin.length){
     document.getElementById('eruvList').innerHTML=window._zonesFailed
       ?'<div class="list-empty">Could not load the eiruvin. Check your connection, then <a href="" onclick="location.reload();return false">reload the page</a>.</div>'
@@ -2516,13 +2585,13 @@ function renderEruvList(){
     return;
   }
   document.getElementById('eruvList').innerHTML=list.map(function(e){
-    var sc={up:'#22a865',review:'#e08020',down:'#d94040'}[e.status]||'#ccc';
+    var sc=SCOL[stOf(e)]||'#ccc';
     return '<div id="wrap-'+e.id+'">'
       +'<div class="eruv-row" style="position:relative;padding-left:12px;cursor:pointer" onclick="toggleEruvDetail(this.parentElement.id.replace(\x27wrap-\x27,\x27\x27))">'
       +'<div style="position:absolute;left:0;top:4px;bottom:4px;width:3px;background:'+sc+';border-radius:2px"></div>'
       +'<div><div class="er-nm">'+e.name+'</div>'
-      +'<div class="er-mt">'+(e.city||'')+(e.lastChecked?(e.city?' · ':'')+'<span style="font-size:.62rem">'+e.lastChecked+'</span>':'')+'</div></div>'
-      +'<span class="badge '+BC[e.status]+'">'+BL[e.status]+'</span>'
+      +'<div class="er-mt">'+(e.city||'')+'</div></div>'
+      +'<span class="badge '+ST_BADGE[stOf(e)]+'">'+ST_SHORT[stOf(e)]+'</span>'
       +'</div>'
       +'<div id="detail-'+e.id+'" style="display:none;background:#f8f9fb;border:1px solid var(--border);border-top:none;border-radius:0 0 8px 8px;padding:12px 14px;font-size:.82rem;"></div>'
       +'</div>';
@@ -2685,8 +2754,7 @@ function showEruvDetail(id){
     });
   }
 
-  var dot={up:'🟢',review:'🟡',down:'🔴'}[e.status]||'⚪';
-  var lbl={up:'Up & Kosher',review:'Under Review',down:'Down'}[e.status]||e.status;
+  var lbl=ST_LBL[stOf(e)];
   var ct=(window._fsContractors||[]).find(function(c){return c.email===e.owner;})||(window._fsUsers||[]).find(function(u){return u.email===e.owner;});
 
   var segNotesHtml='';
@@ -2721,12 +2789,14 @@ function showEruvDetail(id){
     +'<button onclick="showV(\x27vMain\x27)" style="border:none;background:none;color:var(--muted);cursor:pointer;font-size:1.1rem;padding:0 6px 0 0">←</button>'
     +'<div style="flex:1;min-width:0"><div style="font-size:.95rem;font-weight:800;color:var(--navy);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+e.name+'</div>'
     +'<div style="font-size:.72rem;color:var(--muted)">'+e.city+'</div></div>'
-    +'<span class="badge '+(e.status==='up'?'b-up':e.status==='down'?'b-dn':'b-rv')+'">'+lbl+'</span>'
+    +'<span class="badge '+ST_BADGE[stOf(e)]+'">'+lbl+'</span>'
     +'</div>'
     // Body
     +'<div style="padding:14px 16px">'
     // Last updated
-    +(e.lastChecked?'<div style="font-size:.7rem;color:var(--muted);margin-bottom:10px">'+e.lastChecked+'</div>':'')
+    +(confirmedText(e)?'<div style="font-size:.7rem;color:var(--muted);margin-bottom:6px">'+_stEsc(confirmedText(e))+'</div>':'')
+    +(statusExplain(e)?'<div class="st-why">'+statusExplain(e)+'</div>':'')
+    +statusSourceHtml(e)
     // Public note
     +(e.note?'<div style="font-size:.82rem;padding:8px 10px;background:var(--bg);border-radius:8px;margin-bottom:10px;border:1px solid var(--border);line-height:1.5">'+e.note+'</div>':'')
     +(e.backupStatus&&e.backupLines&&e.backupLines.length?      '<div style="padding:8px 10px;border-radius:8px;margin-bottom:10px;font-size:.78rem;line-height:1.5;border:1px solid '+(e.backupStatus==='up'?'#b2dfdb':e.backupStatus==='down'?'#ffcdd2':'#ffe082')+';background:'+(e.backupStatus==='up'?'#f0fff8':e.backupStatus==='down'?'#fff5f5':'#fffdf0')+'">'      +'<span style="font-weight:700;color:'+(e.backupStatus==='up'?'#1a7040':e.backupStatus==='down'?'var(--red)':'#7a5800')+'">'      +(e.backupStatus==='up'?'✓':e.backupStatus==='down'?'✕':'~')+' Backup Eruv (Park Terrace): '+(e.backupStatus==='up'?'Up':e.backupStatus==='down'?'Down':'Passel')+'</span>'      +(e.backupNote?'<div style="color:var(--muted);margin-top:2px;font-size:.72rem">'+e.backupNote+'</div>':'')      +'</div>':'')
@@ -3203,15 +3273,17 @@ function _dispatchAlerts(eruv,status,note,alerts){
 function admStatus(id,status){
   var e=S.eruvin.find(function(x){return x.id===id;});if(!e)return;
   var note=status!=='up'?(prompt('Note (optional):','')||''):'';
+  var changed=e.status!==status;
   e.status=status;e.note=note;e.lastChecked=getEruvTimestamp();
+  e.statusAt=new Date().toISOString();e.checkedBy=(S.user&&S.user.name)||'';
   // Log status history
   if(!e.statusHistory)e.statusHistory=[];
   e.statusHistory.unshift({status:status,note:note,by:(S.user&&S.user.name)||'Admin',timestamp:new Date().toISOString()});
   if(e.statusHistory.length>50)e.statusHistory=e.statusHistory.slice(0,50);
-  try{map.setPaintProperty('eruv-'+id+'-line','line-color',SCOL[status]);}catch(_){}
-  try{map.setPaintProperty('eruv-'+id+'-fill','fill-color',SCOL[status]);}catch(_){}
-  if(window._db)window._db.patchZone(id,{status:status,note:note,lastChecked:e.lastChecked,statusHistory:e.statusHistory});
-  sendEruvEmailAlerts(e,status,note);
+  try{map.setPaintProperty('eruv-'+id+'-line','line-color',SCOL[stOf(e)]);}catch(_){}
+  try{map.setPaintProperty('eruv-'+id+'-fill','fill-color',SCOL[stOf(e)]);}catch(_){}
+  if(window._db)window._db.patchZone(id,{status:status,note:note,lastChecked:e.lastChecked,statusAt:e.statusAt,checkedBy:e.checkedBy,statusHistory:e.statusHistory});
+  if(changed)sendEruvEmailAlerts(e,status,note);else toast(e.name+': re-confirmed '+status,'ok');
   renderEruvList();renderStatus();renderAdmin('overview');checkHereStatus();populateAlertCities();
 }
 function adminAssignContractor(zoneId,zoneName){
@@ -3479,8 +3551,106 @@ function _renderContractors(body){
   html+=active.length?active.map(function(c){return ctCard(c,false);}).join(''):'<div style="font-size:.8rem;color:var(--muted);">No active contractors.</div>';
   body.innerHTML=html;
 }
+/* ── Groups: eiruvin under one supervision, managed together ── */
+function _fillGroupList(){
+  var dl=document.getElementById('zoneGroupList');if(!dl)return;
+  var g={};(S.eruvin||[]).forEach(function(z){if(z.group&&!z._deleted)g[z.group]=1;});
+  dl.innerHTML=Object.keys(g).sort().map(function(n){return '<option value="'+_stEsc(n)+'">';}).join('');
+}
+function _groupZones(name){
+  return (S.eruvin||[]).filter(function(z){return !z._deleted&&(name?z.group===name:!z.group);});
+}
+function _gPatch(z,f){Object.assign(z,f);if(window._db)return window._db.patchZone(z.id,f);return Promise.resolve(true);}
+function renderGroupsAdmin(body){
+  var live=(S.eruvin||[]).filter(function(z){return !z._deleted;});
+  var names={};live.forEach(function(z){if(z.group)names[z.group]=1;});
+  var list=Object.keys(names).sort();
+  var cnt=function(zs){var c={};zs.forEach(function(z){var s=stOf(z);c[s]=(c[s]||0)+1;});
+    return ['up','stale','ext','review','down'].filter(function(s){return c[s];}).map(function(s){return '<span class="badge '+ST_BADGE[s]+'" style="margin-right:4px">'+c[s]+' '+ST_SHORT[s]+'</span>';}).join('');};
+  var html='<div style="font-size:.78rem;color:var(--muted);line-height:1.5;margin-bottom:12px">'
+    +'Put eiruvin that are under one supervision in a group, then set their status, website and hotline once for all of them. '
+    +'<b>Not tracked</b> eiruvin show where to check instead of a status. An <b>Up</b> expires after '+STATUS_FRESH_DAYS+' days unless re-confirmed.</div>';
+  list.forEach(function(g,gi){
+    var zs=_groupZones(g),z0=zs[0]||{};
+    var mode=zs.every(function(z){return z.statusMode==='external';})?'external':zs.some(function(z){return z.statusMode==='external';})?'mixed':'tracked';
+    html+='<div class="acard" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px">'
+      +'<div><div class="acard-nm">'+_stEsc(g)+'</div><div class="acard-mt">'+zs.length+' eiruvin</div></div><div>'+cnt(zs)+'</div></div>'
+      +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">'
+      +'<select class="fi" id="gmode-'+gi+'"><option value="tracked"'+(mode==='tracked'?' selected':'')+'>Tracked on MyEiruv</option><option value="external"'+(mode==='external'?' selected':'')+'>Not tracked: show where to check</option>'+(mode==='mixed'?'<option value="" selected>(mixed)</option>':'')+'</select>'
+      +'<input class="fi" id="ghot-'+gi+'" placeholder="Status hotline" value="'+_stEsc(z0.hotline||'')+'">'
+      +'<input class="fi" id="gurl-'+gi+'" placeholder="Status website" style="grid-column:1/3" value="'+_stEsc(z0.statusUrl||'')+'">'
+      +'</div>'
+      +'<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">'
+      +'<button class="btn btn-navy" style="flex:1" data-g="'+_stEsc(g)+'" data-i="'+gi+'" onclick="groupSaveSettings(this.dataset.g,this.dataset.i)">Save settings</button>'
+      +'<button class="ct-act" style="background:#e3f5ec;color:#1a7040" data-g="'+_stEsc(g)+'" onclick="groupSetStatus(this.dataset.g,\'up\')">✓ All Up</button>'
+      +'<button class="ct-act" style="background:#fef1e2;color:#955010" data-g="'+_stEsc(g)+'" onclick="groupSetStatus(this.dataset.g,\'review\')">~ Review</button>'
+      +'<button class="ct-act" style="background:#fbeaea;color:#b91c1c" data-g="'+_stEsc(g)+'" onclick="groupSetStatus(this.dataset.g,\'down\')">✕ All Down</button>'
+      +'</div>'
+      +'<details style="margin-top:8px"><summary style="cursor:pointer;font-size:.76rem;color:var(--muted)">Eiruvin in this group</summary>'
+      +zs.map(function(z){return '<div style="display:flex;justify-content:space-between;align-items:center;font-size:.78rem;padding:4px 0;border-bottom:1px solid var(--border)">'
+        +'<span>'+_stEsc(z.name)+' <span class="badge '+ST_BADGE[stOf(z)]+'">'+ST_SHORT[stOf(z)]+'</span></span>'
+        +'<button class="ct-act" style="background:none;color:var(--muted)" data-z="'+_stEsc(z.id)+'" onclick="groupAssign([this.dataset.z],\'\')" title="Remove from group">✕</button></div>';}).join('')
+      +'</details></div>';
+  });
+  // put zones into a group
+  html+='<div class="acard"><div class="acard-nm" style="margin-bottom:6px">Add eiruvin to a group</div>'
+    +'<input class="fi" id="gNew" list="zoneGroupList" placeholder="Group name (new or existing)" style="margin-bottom:6px">'
+    +'<input class="fi" id="gSearch" placeholder="Filter eiruvin by name or city" oninput="groupFilterPick()" style="margin-bottom:6px">'
+    +'<div id="gPick" style="max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:8px;padding:4px 8px">'
+    +live.slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'');}).map(function(z){
+      return '<label class="gpick" data-s="'+_stEsc(((z.name||'')+' '+(z.city||'')+' '+(z.group||'')).toLowerCase())+'" style="display:flex;gap:6px;align-items:center;font-size:.78rem;padding:3px 0">'
+        +'<input type="checkbox" value="'+_stEsc(z.id)+'"> '+_stEsc(z.name)+' <span style="color:var(--muted)">'+_stEsc(z.city||'')+(z.group?' · '+_stEsc(z.group):'')+'</span></label>';}).join('')
+    +'</div><button class="btn btn-navy btn-full" style="margin-top:8px" onclick="groupAssignPicked()">Put selected in group</button></div>';
+  body.innerHTML=html;
+  _fillGroupList();
+}
+function groupFilterPick(){
+  var q=(document.getElementById('gSearch').value||'').toLowerCase().trim();
+  document.querySelectorAll('#gPick .gpick').forEach(function(l){l.style.display=!q||l.dataset.s.indexOf(q)>=0?'flex':'none';});
+}
+function groupAssignPicked(){
+  var g=(document.getElementById('gNew').value||'').trim();
+  var ids=[].slice.call(document.querySelectorAll('#gPick input:checked')).map(function(c){return c.value;});
+  if(!g){toast('Type a group name','err');return;}
+  if(!ids.length){toast('Tick at least one eiruv','err');return;}
+  groupAssign(ids,g);
+}
+function groupAssign(ids,g){
+  Promise.all(ids.map(function(id){var z=S.eruvin.find(function(x){return x.id===id;});return z?_gPatch(z,{group:g}):true;}))
+    .then(function(){toast(g?ids.length+' added to '+g:'Removed from group','ok');renderAdmin('groups');});
+}
+function groupSaveSettings(g,i){
+  var mode=document.getElementById('gmode-'+i).value,url=document.getElementById('gurl-'+i).value.trim(),hot=document.getElementById('ghot-'+i).value.trim();
+  var zs=_groupZones(g),f={statusUrl:url,hotline:hot};
+  if(mode)f.statusMode=mode;
+  Promise.all(zs.map(function(z){return _gPatch(z,Object.assign({},f));})).then(function(r){
+    var bad=r.filter(function(x){return x===false;}).length;
+    toast(bad?bad+' of '+zs.length+' did not save':'Saved for all '+zs.length+' eiruvin in '+g,bad?'err':'ok');
+    refreshStatusViews();renderAdmin('groups');
+  });
+}
+function groupSetStatus(g,status){
+  var zs=_groupZones(g);if(!zs.length)return;
+  var note='';
+  if(status!=='up'){note=prompt('Note for all '+zs.length+' eiruvin in '+g+' (optional):','');if(note===null)return;}
+  else if(!confirm('Mark all '+zs.length+' eiruvin in '+g+' as Up for this week?'))return;
+  var now=new Date().toISOString(),by=(S.user&&S.user.name)||'Admin',stamp=getEruvTimestamp();
+  Promise.all(zs.map(function(z){
+    var changed=z.status!==status;
+    var hist=(z.statusHistory||[]).slice();hist.unshift({status:status,note:note,by:by,timestamp:now});if(hist.length>50)hist=hist.slice(0,50);
+    return _gPatch(z,{status:status,note:note,statusAt:now,checkedBy:by,lastChecked:stamp,statusHistory:hist}).then(function(ok){
+      if(changed&&ok!==false){try{sendEruvEmailAlerts(z,status,note);}catch(_){}}
+      return ok;
+    });
+  })).then(function(r){
+    var bad=r.filter(function(x){return x===false;}).length;
+    toast(bad?bad+' of '+zs.length+' did not save':g+': all '+zs.length+' set to '+ST_SHORT[status==='up'?'up':status],bad?'err':'ok');
+    refreshStatusViews();renderAdmin('groups');try{checkHereStatus();}catch(_){}
+  });
+}
 function renderAdmin(sec){
   var body=document.getElementById('admBody');
+  if(sec==='groups'){renderGroupsAdmin(body);return;}
   var users=window._fsUsers||[];
   var conts=window._fsContractors||[];
   if(sec==='overview'){
@@ -3597,9 +3767,10 @@ function ctDelZone(id){
 }
 function _mkCtZoneCard(e){
   var id=e.id;
-  var statusColor={up:'#1a7040',review:'#955010',down:'#b91c1c'}[e.status]||'#555';
-  var statusBg={up:'#e3f5ec',review:'#fef1e2',down:'#fbeaea'}[e.status]||'#f5f5f5';
-  var statusLabel={up:'✓ Up',review:'~ Review',down:'✕ Down'}[e.status]||e.status;
+  var _s=stOf(e);
+  var statusColor={up:'#1a7040',review:'#955010',down:'#b91c1c',stale:'#5a6474',ext:'#3c5384'}[_s]||'#555';
+  var statusBg={up:'#e3f5ec',review:'#fef1e2',down:'#fbeaea',stale:'#eef0f3',ext:'#e9eef8'}[_s]||'#f5f5f5';
+  var statusLabel={up:'✓ Up',review:'~ Review',down:'✕ Down',stale:'⏳ Not confirmed this week',ext:'ℹ Not tracked'}[_s]||e.status;
   var uid='zc-'+id.replace(/[^a-z0-9]/g,'');
 
   return '<div class="ct-zone" style="padding:12px 14px;gap:0">'
@@ -4210,7 +4381,9 @@ function openDraw(mode,editId){
   S.editTargetId=editId||null;S.exclMode=false;S.curExcl=[];S.curAdj=[];_drawHistory=[];
   document.getElementById('drawOverlay').classList.add('on');
   document.getElementById('drawModeBadge').textContent=mode==='edit'?'Edit':'Draw';
-  ['zoneName','zoneCity','zoneNote','zoneDonate','zoneEmbed'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
+  ['zoneName','zoneCity','zoneNote','zoneDonate','zoneEmbed','zoneStatusUrl','zoneHotline','zoneGroup'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
+  if(document.getElementById('zoneMode'))document.getElementById('zoneMode').value='tracked';
+  _fillGroupList();
   document.getElementById('zoneStatus').value='up';
   setStatus('up',true);
   renderExclList();
@@ -4983,6 +5156,8 @@ function copyZoneCheck(){
    zones to patch and zones to retire. Add an entry here when there is an update
    to run and delete it once it has been applied, so the admin page stays clean. */
 var SEED_UPDATES=[
+  {file:'groups-1',title:'Groups: where to check weekly status',
+   desc:'Puts eiruvin into groups and sets them to Not tracked, with where to check: Monsey (26 sections, eiruvofmonsey.org/status, 845-584-5655), New Square, Dexter Park, Lakewood & Jackson mashgichim zones (no link yet; add it in Groups), South Florida (eruvalerts.com) and North Miami Beach (nmberuv.org). Statuses are not changed.'},
   {file:'south-florida',title:'South Florida: add 8 eruvin',
    desc:'Aventura, Aventura South, Hallandale, Highland Lakes, Skylake, North Miami Beach, Sunny Isles Beach, Miami Beach/Bal Harbour. Added as Under Review. Eruvin that touch are linked as not yet confirmed. Boundaries dated 2018\u20132023 on the source map.'},
   {file:'south-florida-2',title:'South Florida: Eruv Alerts updates',
@@ -5217,6 +5392,11 @@ function loadForEdit(editId){
   document.getElementById('zoneName').value=e.name;document.getElementById('zoneCity').value=e.city;
   if(document.getElementById('zoneEmbedUrl'))document.getElementById('zoneEmbedUrl').value=e.embedUrl||'';
   document.getElementById('zoneStatus').value=e.status;document.getElementById('zoneNote').value=e.note||'';
+  if(document.getElementById('zoneMode'))document.getElementById('zoneMode').value=e.statusMode==='external'?'external':'tracked';
+  if(document.getElementById('zoneStatusUrl'))document.getElementById('zoneStatusUrl').value=e.statusUrl||'';
+  if(document.getElementById('zoneHotline'))document.getElementById('zoneHotline').value=e.hotline||'';
+  if(document.getElementById('zoneGroup'))document.getElementById('zoneGroup').value=e.group||'';
+  _fillGroupList();
   document.getElementById('zoneDonate').value=e.donateUrl||'';
   if(document.getElementById('zoneEmbed'))document.getElementById('zoneEmbed').value=e.embedUrl||'';
   setStatus(e.status,true);
@@ -5571,6 +5751,10 @@ function saveZone(){
   if(!Draw)return;
   var name=document.getElementById('zoneName').value.trim(),city=document.getElementById('zoneCity').value.trim(),status=document.getElementById('zoneStatus').value,note=document.getElementById('zoneNote').value.trim(),donateUrl=document.getElementById('zoneDonate').value.trim(),rov=(document.getElementById('zoneRov')&&document.getElementById('zoneRov').value.trim())||'',boundaryNotes=(document.getElementById('zoneBoundaryNotes')&&document.getElementById('zoneBoundaryNotes').value.trim())||'',embedUrl=(document.getElementById('zoneEmbed')&&document.getElementById('zoneEmbed').value.trim())||'';
   if(!name||!city){toast('Enter zone name and city','err');return;}
+  var _v=function(id){var el=document.getElementById(id);return el?el.value.trim():'';};
+  var stExtra={statusMode:_v('zoneMode')==='external'?'external':'tracked',statusUrl:_v('zoneStatusUrl'),hotline:_v('zoneHotline'),group:_v('zoneGroup')};
+  var _prev=S.editTargetId&&S.eruvin.find(function(x){return x.id===S.editTargetId;});
+  if(!_prev||_prev.status!==status){stExtra.statusAt=new Date().toISOString();}
   var feats=Draw.getAll().features,main=feats.find(function(f){return f.properties.isExcl!=='1';});
   if(!main){toast('Draw zone boundary first','err');return;}
   var coords=main.geometry.coordinates[0];
@@ -5579,8 +5763,8 @@ function saveZone(){
   var excls=S.curExcl.slice();
   feats.filter(function(f){return f.properties.isExcl==='1';}).forEach(function(f){var xid=f.properties.exclId||'ex-'+Date.now();if(!excls.find(function(x){return x.id===xid;}))excls.push({id:xid,name:f.properties.exclName||'Exclusion',coords:f.geometry.coordinates[0]});});
   var adjacency=S.curAdj.filter(function(a){return a.canEnter;});
-  if(S.editTargetId){var e=S.eruvin.find(function(x){return x.id===S.editTargetId;});if(e){var kmlNotes=window._kmlImportedNotes||null;Object.assign(e,{name:name,city:city,status:status,note:note,donateUrl:donateUrl,rov:rov,boundaryNotes:boundaryNotes,embedUrl:embedUrl,segNotes:JSON.parse(JSON.stringify(_segNotes)),coords:coords,center:center,exclusions:excls,adjacency:adjacency,lastChecked:getEruvTimestamp(),checkedBy:S.user&&S.user.name||''});if(kmlNotes&&kmlNotes.length)e.locationNotes=kmlNotes;addEruvToMap(e);if(window._db)window._db.saveZone(e).then(function(ok){toast(ok?'Zone saved: '+name:'Zone saved locally (check Firestore rules)',ok?'ok':'err');}).catch(function(err){toast('Local OK. Cloud error: '+(err.message||err),'err');});}}
-  else{var kmlNotesNew=window._kmlImportedNotes||null;var id='custom-'+Date.now();var zone={id:id,name:name,city:city,status:status,note:note,donateUrl:donateUrl,rov:rov,boundaryNotes:boundaryNotes,embedUrl:embedUrl,segNotes:JSON.parse(JSON.stringify(_segNotes)),coords:coords,center:center,exclusions:excls,adjacency:adjacency,lastChecked:getEruvTimestamp(),checkedBy:S.user&&S.user.name||'',owner:S.user&&S.user.email||''};if(kmlNotesNew&&kmlNotesNew.length)zone.locationNotes=kmlNotesNew;window._kmlImportedNotes=null;S.eruvin.push(zone);addEruvToMap(zone);if(window._db)window._db.saveZone(zone).then(function(ok){toast(ok?'Zone created: '+name:'Zone saved locally (check Firestore rules)',ok?'ok':'err');}).catch(function(err){toast('Local OK. Cloud error: '+(err.message||err),'err');});}
+  if(S.editTargetId){var e=S.eruvin.find(function(x){return x.id===S.editTargetId;});if(e){var kmlNotes=window._kmlImportedNotes||null;Object.assign(e,stExtra);Object.assign(e,{name:name,city:city,status:status,note:note,donateUrl:donateUrl,rov:rov,boundaryNotes:boundaryNotes,embedUrl:embedUrl,segNotes:JSON.parse(JSON.stringify(_segNotes)),coords:coords,center:center,exclusions:excls,adjacency:adjacency,lastChecked:getEruvTimestamp(),checkedBy:S.user&&S.user.name||''});if(kmlNotes&&kmlNotes.length)e.locationNotes=kmlNotes;addEruvToMap(e);if(window._db)window._db.saveZone(e).then(function(ok){toast(ok?'Zone saved: '+name:'Zone saved locally (check Firestore rules)',ok?'ok':'err');}).catch(function(err){toast('Local OK. Cloud error: '+(err.message||err),'err');});}}
+  else{var kmlNotesNew=window._kmlImportedNotes||null;var id='custom-'+Date.now();var zone={id:id,statusMode:stExtra.statusMode,statusUrl:stExtra.statusUrl,hotline:stExtra.hotline,group:stExtra.group,statusAt:stExtra.statusAt,name:name,city:city,status:status,note:note,donateUrl:donateUrl,rov:rov,boundaryNotes:boundaryNotes,embedUrl:embedUrl,segNotes:JSON.parse(JSON.stringify(_segNotes)),coords:coords,center:center,exclusions:excls,adjacency:adjacency,lastChecked:getEruvTimestamp(),checkedBy:S.user&&S.user.name||'',owner:S.user&&S.user.email||''};if(kmlNotesNew&&kmlNotesNew.length)zone.locationNotes=kmlNotesNew;window._kmlImportedNotes=null;S.eruvin.push(zone);addEruvToMap(zone);if(window._db)window._db.saveZone(zone).then(function(ok){toast(ok?'Zone created: '+name:'Zone saved locally (check Firestore rules)',ok?'ok':'err');}).catch(function(err){toast('Local OK. Cloud error: '+(err.message||err),'err');});}
   saveCustomZones();renderEruvList();renderStatus();closeDraw();
 }
 
@@ -6146,7 +6330,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1127.0319</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1201.0528</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>

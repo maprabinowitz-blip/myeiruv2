@@ -1,0 +1,578 @@
+{
+ "label": "Groups: weekly status sources",
+ "zones": [],
+ "patches": [
+  {
+   "id": "monsey-new-city-eruv",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-new-hampstead-eruv",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-chestnut-ridge-eruv-section-5",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-wesley-hills-eruv",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-pomona-eruv-section-23",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-section-11",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-montebello-eruv-2",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-airmont-eruv-section-4",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-spring-valley-eruv-section-14",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-hillcrest-eruv-section-20",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-airmont-beatrix-eruv-section-3",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-rambams-eruv-section",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-suffern-eruv-section-2",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-haverstraw-eruv-section-26",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-montebello-eruv-1",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-chestnut-ridge-eruv-section-7",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-pomona-eruv-section-24",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-scotland-hill-eruv-section-6",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-pearl-river-eruv-section-9",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-spring-valley-2-eruv-section-15",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-chestnut-ridge-eruv",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-montebello-eruv-4",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-nanuet-eruv-section-16",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-suffern-hospital-eruv-section-1",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-haverstraw-eruv-section-25",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-montebello-eruv-3",
+   "fields": {
+    "group": "Eiruv of Monsey",
+    "statusMode": "external",
+    "statusUrl": "https://eiruvofmonsey.org/status/",
+    "hotline": "845-584-5655"
+   }
+  },
+  {
+   "id": "monsey-new-square-eruv",
+   "fields": {
+    "group": "New Square",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "monsey-chestnut-dexter-park-eruv-section-8",
+   "fields": {
+    "group": "Dexter Park (Chestnut Ridge)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "jl-royal-grove",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-polygon-30",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "jl-rav-shor",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-rubin-1",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-halpert-5",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-polygon-29",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-zone-19",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-polygon-28-2",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-rubin-rosinger",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-serota",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-halpert-3",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-rubin-2",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-polygon-25",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-ashkenazy",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-zone-20",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-polygon-22",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-halpert-2",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-word-1",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-bry-eiruv-extention",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-polygon-33",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-rubin-4",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-halpert-4",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-polygon-23",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-halpert-6",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-polygon-28-1",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-rubin-3",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-yosssi-rider",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-polygon-27",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-word-2",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-polygon-24",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-polygon-36",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-polygon-26",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-rubin-5",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-polygon-39",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-schulgasser-2",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-polygon-38",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "mg-schulgasser-1",
+   "fields": {
+    "group": "Lakewood & Jackson (mashgichim map)",
+    "statusMode": "external"
+   }
+  },
+  {
+   "id": "sfl-aventura-eruv",
+   "fields": {
+    "group": "South Florida (Eruv Alerts)",
+    "statusMode": "external",
+    "statusUrl": "https://www.eruvalerts.com/"
+   }
+  },
+  {
+   "id": "sfl-aventura-south-eruv",
+   "fields": {
+    "group": "South Florida (Eruv Alerts)",
+    "statusMode": "external",
+    "statusUrl": "https://www.eruvalerts.com/"
+   }
+  },
+  {
+   "id": "sfl-hallandale-eruv",
+   "fields": {
+    "group": "South Florida (Eruv Alerts)",
+    "statusMode": "external",
+    "statusUrl": "https://www.eruvalerts.com/"
+   }
+  },
+  {
+   "id": "sfl-highland-lakes-eruv",
+   "fields": {
+    "group": "South Florida (Eruv Alerts)",
+    "statusMode": "external",
+    "statusUrl": "https://www.eruvalerts.com/"
+   }
+  },
+  {
+   "id": "sfl-miami-beach-bal-harbour-eruv",
+   "fields": {
+    "group": "South Florida (Eruv Alerts)",
+    "statusMode": "external",
+    "statusUrl": "https://www.eruvalerts.com/"
+   }
+  },
+  {
+   "id": "sfl-north-miami-beach-eruv",
+   "fields": {
+    "group": "North Miami Beach Eruv",
+    "statusMode": "external",
+    "statusUrl": "https://nmberuv.org"
+   }
+  },
+  {
+   "id": "sfl-skylake-eruv",
+   "fields": {
+    "group": "South Florida (Eruv Alerts)",
+    "statusMode": "external",
+    "statusUrl": "https://www.eruvalerts.com/"
+   }
+  },
+  {
+   "id": "sfl-sunny-isles-beach-eruv",
+   "fields": {
+    "group": "South Florida (Eruv Alerts)",
+    "statusMode": "external",
+    "statusUrl": "https://www.eruvalerts.com/"
+   }
+  }
+ ],
+ "retire": []
+}
