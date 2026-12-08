@@ -2,10 +2,11 @@ name = "myeiruv-api"
 main = "index.js"
 compatibility_date = "2024-01-01"
 
+# Cloudflare counts weekdays 1 = Sunday ... 7 = Saturday, so use day names to avoid mistakes.
 [triggers]
 crons = [
-  "0 11,12,13,14,15,16 * * 5",  # Friday status alerts: 7am-12pm ET
-  "0 22 * * 4",                 # Boundary watch: Thursday 6pm ET (see BOUNDARY_WATCH_CRON)
-  "*/15 * * * 4,5",             # Zoho status emails: every 15 min Thursday + Friday
-  "30 14 * * 0,1,2,3,6"         # Zoho status emails: once a day otherwise (9:30am ET)
+  "0 11,12,13,14,15,16 * * FRI",   # Friday status alerts: 6-11am ET (winter)
+  "0 22 * * THU",                  # Boundary watch: Thursday 5-6pm ET (see BOUNDARY_WATCH_CRON)
+  "*/15 * * * THU,FRI",            # Zoho status emails: every 15 min Thursday + Friday
+  "30 14 * * SUN,MON,TUE,WED,SAT"  # Zoho status emails: once a day otherwise (9:30am ET)
 ]

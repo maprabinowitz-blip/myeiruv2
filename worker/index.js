@@ -199,10 +199,10 @@ export default {
 };
 
 // Must match the boundary-watch entry in wrangler.toml
-const BOUNDARY_WATCH_CRON = '0 22 * * 4';
+const BOUNDARY_WATCH_CRON = '0 22 * * THU';
 // Zoho status-email checks (must match wrangler.toml): every 15 min Thu+Fri (UTC), once a day otherwise
-const ZOHO_CRON_FAST = '*/15 * * * 4,5';
-const ZOHO_CRON_DAILY = '30 14 * * 0,1,2,3,6';
+const ZOHO_CRON_FAST = '*/15 * * * THU,FRI';
+const ZOHO_CRON_DAILY = '30 14 * * SUN,MON,TUE,WED,SAT';
 
 function json(obj,status,origin){return cors(JSON.stringify(obj),status,origin);}
 function cors(body,status,origin){
@@ -759,7 +759,10 @@ async function verifyAdmin(env, idToken) {
       method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({idToken})
     });
     const email = (((await r.json()).users || [])[0] || {}).email || '';
-    return ['maprabinowitz@gmail.com', 'myeiruv@gmail.com'].includes(email.toLowerCase()) ? email : '';
+    if (!email) return '';
+    // Admin = whoever the Firestore rules let read the admin-only status doc (one list of admins, in firestore.rules)
+    const probe = await fetch(`${FS_BASE}/config/zohoStatus?key=${env.FIREBASE_KEY}`, {headers: {Authorization: `Bearer ${idToken}`}});
+    return (probe.ok || probe.status === 404) ? email : '';
   } catch (e) { return ''; }
 }
 function zohoHosts(env) {
