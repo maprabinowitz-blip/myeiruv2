@@ -171,7 +171,7 @@ export default {
 
   // Cloudflare only invokes `scheduled` when it is a method on the default
   // export. Route each cron expression to its job.
-  // Incoming mail (Cloudflare Email Routing: status@myeiruv.org -> this worker)
+  // Incoming mail (Cloudflare Email Routing: status@in.myeiruv.org -> this worker)
   async email(message, env, ctx) {
     ctx.waitUntil(handleStatusEmail(message, env).catch(e => console.log('[email] failed:', e && e.message)));
   },
