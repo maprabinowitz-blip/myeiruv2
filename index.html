@@ -756,15 +756,10 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
 <div class="admin-drawer" id="adminDrawer">
   <div class="adm-hdr"><div class="adm-ttl">Admin Dashboard</div><button class="adm-cls" onclick="closeAdmin()">&#10005;</button></div>
   <div class="adm-nav">
-    <button class="anav on" onclick="aN(this,'overview')">Overview</button>
+    <button class="anav on" onclick="aN(this,'week')">This week</button>
     <button class="anav" onclick="aN(this,'eruvin')">Eiruvin</button>
-    <button class="anav" onclick="aN(this,'groups')">Groups &amp; status</button>
-    <button class="anav" onclick="aN(this,'inbox')">📥 Status inbox</button>
-    <button class="anav" onclick="aN(this,'users')">Users</button>
-    <button class="anav" onclick="aN(this,'contractors')">Contractors</button>
-    <button class="anav" onclick="aN(this,'shuls')">Shuls</button>
-    <button class="anav" onclick="aN(this,'posts')">Posts</button>
-    <button class="anav" onclick="aN(this,'sms')">📱 SMS Blast</button>
+    <button class="anav" onclick="aN(this,'sources')">Sources</button>
+    <button class="anav" onclick="aN(this,'more')">More</button>
   </div>
   <div class="adm-body" id="admBody"></div>
 </div>
@@ -1252,7 +1247,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1208.1921]');
+console.log('[MyEiruv build v1208.1929]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -3234,9 +3229,9 @@ function openAdmin(){
   document.getElementById('adminDrawer').classList.add('on');
   // Refresh users from Firestore
   if(window._db&&window._db.loadUsers){
-    window._db.loadUsers().then(function(u){if(u&&u.length)window._fsUsers=u;renderAdmin('overview');});
+    window._db.loadUsers().then(function(u){if(u&&u.length)window._fsUsers=u;renderAdmin(_admSec);});
   } else {
-    renderAdmin('overview');
+    renderAdmin(_admSec);
   }
 }
 function closeAdmin(){document.getElementById('adminDrawer').classList.remove('on');}
@@ -3287,7 +3282,7 @@ function admStatus(id,status){
   try{map.setPaintProperty('eruv-'+id+'-fill','fill-color',SCOL[stOf(e)]);}catch(_){}
   if(window._db)window._db.patchZone(id,{status:status,note:note,lastChecked:e.lastChecked,statusAt:e.statusAt,checkedBy:e.checkedBy,statusHistory:e.statusHistory});
   if(changed)sendEruvEmailAlerts(e,status,note);else toast(e.name+': re-confirmed '+status,'ok');
-  renderEruvList();renderStatus();renderAdmin('overview');checkHereStatus();populateAlertCities();
+  renderEruvList();renderStatus();renderAdmin(_admSec);checkHereStatus();populateAlertCities();
 }
 function adminAssignContractor(zoneId,zoneName){
   var z=S.eruvin.find(function(x){return x.id===zoneId;});
@@ -3556,14 +3551,19 @@ function _renderContractors(body){
 }
 /* ── Status inbox: weekly status emails read from the admin's Zoho inbox ── */
 var _inbox=[];
-function renderInboxAdmin(body){
+function renderInboxAdmin(body,opts){
+  opts=opts||{};
   body.innerHTML='<div class="list-empty">Loading status emails…</div>';
   if(!window._db||!window._db.loadInbox){body.innerHTML='<div class="list-empty">Not connected.</div>';return;}
   window._db.loadInbox().then(function(list){
     if(!list){body.innerHTML='<div class="list-empty">Could not load the inbox (check database rules).</div>';return;}
     _inbox=list.sort(function(a,b){return String(b.receivedAt||'').localeCompare(String(a.receivedAt||''));}).slice(0,60);
+    if(opts.pendingOnly)_inbox=_inbox.filter(function(m){return m.state==='pending';});
     var pend=_inbox.filter(function(m){return m.state==='pending';}).length;
-    var html='<div id="zohoCard"></div><div style="font-size:.78rem;color:var(--muted);line-height:1.5;margin-bottom:10px">Status updates from each group’s status website and from the email senders set in Groups. '
+    if(opts.pendingOnly){
+      if(!pend){body.innerHTML='<div style="font-size:.8rem;color:var(--muted);padding:4px 0 10px">Nothing waiting. New readings from status websites and emails show up here.</div>';return;}
+    }
+    var html=(opts.pendingOnly||opts.noCard?'':'<div id="zohoCard"></div>')+(opts.pendingOnly?'':'')+'<div style="font-size:.78rem;color:var(--muted);line-height:1.5;margin-bottom:10px">Status updates from each group’s status website and from the email senders set in Groups. '
       +'The site reads each one and suggests a status per eiruv. Check it, change anything that’s wrong, then apply. '
       +(pend?'<b>'+pend+' waiting.</b>':'Nothing waiting.')+'</div>';
     if(!_inbox.length)html+='<div class="list-empty">No status emails yet. Connect Zoho above and set each group’s sender in Groups &amp; status.</div>';
@@ -3590,9 +3590,56 @@ function renderInboxAdmin(body){
         +'<div style="white-space:pre-wrap;font-size:.74rem;max-height:240px;overflow:auto;background:#fafafa;border-radius:6px;padding:8px;margin-top:4px">'+_stEsc(m.text||'')+'</div></details>'
         +'</div>';
     });
+    if(opts.pendingOnly)html=html.replace(/^<div style="font-size:.78rem[^]*?<\/div>/,'');
     body.innerHTML=html;
-    renderZohoCard();
+    if(!opts.pendingOnly&&!opts.noCard)renderZohoCard();
   });
+}
+/* ── Admin: This week ── */
+function renderWeekAdmin(body){
+  var live=(S.eruvin||[]).filter(function(z){return !z._deleted;});
+  var c={};live.forEach(function(z){var s=stOf(z);c[s]=(c[s]||0)+1;});
+  var chips=['up','down','ext','stale','review'].filter(function(s){return c[s];}).map(function(s){return '<span class="badge '+ST_BADGE[s]+'" style="margin:0 4px 4px 0">'+c[s]+' '+ST_SHORT[s]+'</span>';}).join('');
+  var names={};live.forEach(function(z){if(z.group)names[z.group]=1;});
+  var groups=Object.keys(names).sort();
+  var loose=live.filter(function(z){return !z.group;}).length;
+  var html='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">'
+    +'<span class="adm-sec" style="margin:0">This week</span>'
+    +'<button class="ct-act" style="background:#e9eef8;color:#3c5384" onclick="zohoPoll()">↻ Check websites &amp; email now</button></div>'
+    +'<div style="margin-bottom:12px">'+chips+'</div>'
+    +'<span class="adm-sec">Waiting for your OK</span><div id="weekInbox"><div style="font-size:.8rem;color:var(--muted)">Loading…</div></div>'
+    +'<span class="adm-sec" style="margin-top:12px">Set status by group</span>';
+  groups.forEach(function(g){
+    var zs=_groupZones(g),cc={};zs.forEach(function(z){var s=stOf(z);cc[s]=(cc[s]||0)+1;});
+    var mini=['up','down','ext','stale','review'].filter(function(s){return cc[s];}).map(function(s){return '<span class="badge '+ST_BADGE[s]+'" style="margin-right:3px">'+cc[s]+' '+ST_SHORT[s]+'</span>';}).join('');
+    html+='<div class="acard" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px">'
+      +'<div style="min-width:0"><div class="acard-nm">'+_stEsc(g)+' <span style="color:var(--muted);font-weight:400;font-size:.74rem">· '+zs.length+'</span></div><div style="margin-top:3px">'+mini+'</div></div>'
+      +'<div style="display:flex;gap:5px;flex-shrink:0">'
+      +'<button class="ct-act" style="background:#e3f5ec;color:#1a7040" data-g="'+_stEsc(g)+'" onclick="groupSetStatus(this.dataset.g,\'up\')">✓ Up</button>'
+      +'<button class="ct-act" style="background:#fbeaea;color:#b91c1c" data-g="'+_stEsc(g)+'" onclick="groupSetStatus(this.dataset.g,\'down\')">✕ Down</button>'
+      +'</div></div>';
+  });
+  if(loose)html+='<div style="font-size:.76rem;color:var(--muted);margin-top:6px">'+loose+' eiruvin aren’t in a group. Set them one by one in <a href="#" onclick="document.querySelectorAll(\'.anav\')[1].click();return false">Eiruvin</a>, or group them in <a href="#" onclick="document.querySelectorAll(\'.anav\')[2].click();return false">Sources</a>.</div>';
+  body.innerHTML=html;
+  renderInboxAdmin(document.getElementById('weekInbox'),{pendingOnly:true});
+}
+/* ── Admin: Sources (where status comes from) ── */
+function renderSourcesAdmin(body){
+  body.innerHTML='<div id="zohoCard"></div><span class="adm-sec">Groups</span><div id="srcGroups"></div>'
+    +'<span class="adm-sec" style="margin-top:12px">Past status updates</span><div id="srcHist"><button class="ct-act" style="background:#f2f2f2;color:#555" onclick="renderInboxAdmin(document.getElementById(\'srcHist\'),{noCard:true})">Show history</button></div>';
+  renderZohoCard();
+  renderGroupsAdmin(document.getElementById('srcGroups'));
+}
+/* ── Admin: More (rarely used) ── */
+function renderMoreAdmin(body){
+  var items=[['overview','Stats, zone check & one-time updates'],['users','Users'],['contractors','Contractors'],['shuls','Shuls'],['posts','Posts'],['sms','SMS blast']];
+  body.innerHTML='<span class="adm-sec">More</span>'+items.map(function(i){
+    return '<div class="acard" style="cursor:pointer;padding:12px 14px" onclick="moreOpen(\''+i[0]+'\')"><div class="acard-nm" style="display:flex;justify-content:space-between">'+i[1]+'<span style="color:var(--muted)">›</span></div></div>';}).join('');
+}
+function moreOpen(sec){
+  renderAdmin(sec);
+  var b=document.getElementById('admBody');
+  if(b)b.insertAdjacentHTML('afterbegin','<button class="ct-act" style="background:#f2f2f2;color:#555;margin-bottom:10px" onclick="renderAdmin(\'more\')">‹ Back</button>');
 }
 function renderZohoCard(){
   var el=document.getElementById('zohoCard');if(!el||!window._db.zohoStatus)return;
@@ -3624,20 +3671,20 @@ function zohoConnect(){
   if(!code){toast('Paste the code from Zoho first','err');return;}
   toast('Connecting to Zoho…','ok');
   _zohoCall('zoho-connect',{code:code}).then(function(r){
-    if(r&&r.ok){toast('Zoho connected: '+(r.mailbox||''),'ok');renderAdmin('inbox');}
+    if(r&&r.ok){toast('Zoho connected: '+(r.mailbox||''),'ok');renderAdmin(_admSec);}
     else toast((r&&r.error)||'Could not connect','err');
   }).catch(function(){toast('Could not reach the server','err');});
 }
 function zohoPoll(){
   toast('Checking status websites and email…','ok');
   _zohoCall('status-poll').then(function(r){
-    if(r&&r.ok){toast(r.found?r.found+' new status update(s)':'Nothing new','ok');renderAdmin('inbox');}
+    if(r&&r.ok){toast(r.found?r.found+' new status update(s)':'Nothing new','ok');renderAdmin(_admSec);}
     else toast((r&&r.error)||'Check failed','err');
   }).catch(function(){toast('Could not reach the server','err');});
 }
 function inboxSetState(i,state){
   var m=_inbox[i];if(!m)return;
-  window._db.updateInbox(m.id,{state:state,handledBy:(S.user&&S.user.name)||'Admin',handledAt:new Date().toISOString()}).then(function(){renderAdmin('inbox');});
+  window._db.updateInbox(m.id,{state:state,handledBy:(S.user&&S.user.name)||'Admin',handledAt:new Date().toISOString()}).then(function(){renderAdmin(_admSec);});
 }
 function inboxApply(i){
   var m=_inbox[i];if(!m)return;
@@ -3655,7 +3702,7 @@ function inboxApply(i){
     var bad=r.filter(function(x){return x===false;}).length;
     window._db.updateInbox(m.id,{state:'applied',proposals:props,handledBy:(S.user&&S.user.name)||'Admin',handledAt:new Date().toISOString()});
     toast(bad?bad+' did not save':'Applied to '+todo.length+' eiruvin',bad?'err':'ok');
-    refreshStatusViews();renderAdmin('inbox');
+    refreshStatusViews();renderAdmin(_admSec);
   });
 }
 
@@ -3742,7 +3789,7 @@ function groupAssignPicked(){
 }
 function groupAssign(ids,g){
   Promise.all(ids.map(function(id){var z=S.eruvin.find(function(x){return x.id===id;});return z?_gPatch(z,{group:g}):true;}))
-    .then(function(){toast(g?ids.length+' added to '+g:'Removed from group','ok');renderAdmin('groups');});
+    .then(function(){toast(g?ids.length+' added to '+g:'Removed from group','ok');renderAdmin(_admSec);});
 }
 function groupSaveSettings(g,i){
   var mode=document.getElementById('gmode-'+i).value,url=document.getElementById('gurl-'+i).value.trim(),hot=document.getElementById('ghot-'+i).value.trim();
@@ -3752,7 +3799,7 @@ function groupSaveSettings(g,i){
   Promise.all(zs.map(function(z){return _gPatch(z,Object.assign({},f));})).then(function(r){
     var bad=r.filter(function(x){return x===false;}).length;
     toast(bad?bad+' of '+zs.length+' did not save':'Saved for all '+zs.length+' eiruvin in '+g,bad?'err':'ok');
-    refreshStatusViews();renderAdmin('groups');
+    refreshStatusViews();renderAdmin(_admSec);
   });
 }
 function groupSetStatus(g,status){
@@ -3771,11 +3818,16 @@ function groupSetStatus(g,status){
   })).then(function(r){
     var bad=r.filter(function(x){return x===false;}).length;
     toast(bad?bad+' of '+zs.length+' did not save':g+': all '+zs.length+' set to '+ST_SHORT[status==='up'?'up':status],bad?'err':'ok');
-    refreshStatusViews();renderAdmin('groups');try{checkHereStatus();}catch(_){}
+    refreshStatusViews();renderAdmin(_admSec);try{checkHereStatus();}catch(_){}
   });
 }
+var _admSec='week';
 function renderAdmin(sec){
   var body=document.getElementById('admBody');
+  if(['week','eruvin','sources','more'].indexOf(sec)>=0)_admSec=sec;
+  if(sec==='week'){renderWeekAdmin(body);return;}
+  if(sec==='sources'){renderSourcesAdmin(body);return;}
+  if(sec==='more'){renderMoreAdmin(body);return;}
   if(sec==='groups'){renderGroupsAdmin(body);return;}
   if(sec==='inbox'){renderInboxAdmin(body);return;}
   var users=window._fsUsers||[];
@@ -3800,7 +3852,7 @@ function renderAdmin(sec){
     S.eruvin.forEach(function(e){var bc={up:'b-up',review:'b-rv',down:'b-dn'}[e.status];html+='<div class="acard"><div class="acard-row"><div><div class="acard-nm">'+e.name+'</div><div class="acard-mt">'+e.city+'</div></div><span class="badge '+bc+'">'+e.status+'</span></div><div class="act-row"><button class="act-btn ag" onclick="admStatus(\''+e.id+'\',\'up\')">Up</button><button class="act-btn ao" onclick="admStatus(\''+e.id+'\',\'review\')">Review</button><button class="act-btn ar" onclick="admStatus(\''+e.id+'\',\'down\')">Down</button></div></div>';});
     body.innerHTML=html;
   }else if(sec==='eruvin'){
-    var html='<span class="adm-sec">All Eiruvin</span>';
+    var html='<span class="adm-sec">All Eiruvin</span><input class="fi" placeholder="Search by name, city or group" style="margin-bottom:10px" oninput="var q=this.value.toLowerCase();document.querySelectorAll(\'#admBody .acard\').forEach(function(c){c.style.display=!q||c.textContent.toLowerCase().indexOf(q)>=0?\'\':\'none\';})">';
     S.eruvin.forEach(function(e){
       var bc={up:'b-up',review:'b-rv',down:'b-dn'}[e.status];
       var contractors=e.contractors||(e.contractorEmail?[e.contractorEmail]:[]);
@@ -6438,7 +6490,7 @@ window._db = {
     setTimeout(function(){ if(window._mapLoaded)openDeepLink(); }, 300);
     // Refresh contractor dashboard and admin panel if open after zones load
     if(document.getElementById('ctDash')&&document.getElementById('ctDash').classList.contains('on'))renderCtDash();
-    if(document.getElementById('adminDrawer')&&document.getElementById('adminDrawer').classList.contains('on'))renderAdmin('overview');
+    if(document.getElementById('adminDrawer')&&document.getElementById('adminDrawer').classList.contains('on'))renderAdmin(_admSec);
     // Session restore is handled by onAuthStateChanged in the auth block above
   }
 };
@@ -6471,7 +6523,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1208.1921</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1208.1929</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
