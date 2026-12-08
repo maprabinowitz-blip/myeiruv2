@@ -102,6 +102,9 @@ header{
 .hbtn-gold:hover{filter:brightness(1.1);}
 .signin-pill{display:flex;align-items:center;gap:6px;padding:7px 14px;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.28);border-radius:100px;cursor:pointer;color:#fff;font-size:.8rem;font-weight:500;transition:all .18s;font-family:inherit;}
 .signin-pill:hover{background:rgba(255,255,255,.26);}
+.hdr-act{display:flex;align-items:center;gap:5px;padding:7px 13px;background:#fff;color:var(--navy);border:none;border-radius:100px;cursor:pointer;font-size:.8rem;font-weight:700;font-family:inherit;box-shadow:0 1px 4px rgba(0,0,0,.15);transition:transform .12s;}
+.hdr-act:hover{transform:translateY(-1px);}
+@media(max-width:560px){.hdr-act{padding:7px 10px}.hdr-act span{display:none}}
 .user-pill{display:flex;align-items:center;gap:7px;padding:5px 11px 5px 5px;background:rgba(255,255,255,.13);border-radius:100px;cursor:pointer;border:1px solid rgba(255,255,255,.2);transition:all .18s;font-family:inherit;position:relative;}
 .user-pill:hover{background:rgba(255,255,255,.22);}
 .u-av{width:28px;height:28px;border-radius:50%;background:var(--gold);color:#fff;font-size:.75rem;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
@@ -606,6 +609,8 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="rgba(255,255,255,.9)" stroke-width="1.2"/><path d="M2 13c0-2.8 2.2-5 5-5s5 2.2 5 5" stroke="rgba(255,255,255,.9)" stroke-width="1.2" stroke-linecap="round"/></svg>
       Sign In
     </button>
+    <button class="hdr-act" id="hdrAdminBtn" style="display:none" onclick="openAdmin()">&#9881;&#65039; <span>Admin</span></button>
+    <button class="hdr-act" id="hdrZonesBtn" style="display:none" onclick="openCtDash()">&#128203; <span>My Zones</span></button>
     <div style="position:relative;display:none;margin-left:4px" id="userPillWrap">
       <button class="user-pill" onclick="toggleDrop()">
         <div class="u-av" id="uAv">?</div>
@@ -628,11 +633,6 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
         </div>
         <button class="u-drop-it" onclick="goAlerts()">&#128276; My Alerts</button>
         <button class="u-drop-it" id="becomeContractorBtn" onclick="closeDrop();openContractorApply()" style="display:none">🔨 Become a Contractor</button>
-        <div class="u-drop-sep" id="dropMgrSep" style="display:none"></div>
-        <button class="u-drop-it" id="dropAdminBtn" style="display:none" onclick="closeDrop();openAdmin()">⚙️ Admin Dashboard</button>
-        <button class="u-drop-it" id="dropMyZonesBtn" style="display:none" onclick="closeDrop();openCtDash()">📋 My Zones</button>
-        <button class="u-drop-it" id="dropEditBtn" style="display:none" onclick="closeDrop();openZonePicker()">✏️ Edit Zones</button>
-        <button class="u-drop-it" id="dropCreateBtn" style="display:none" onclick="closeDrop();openDraw('draw')">➕ Create Zone</button>
         <div class="u-drop-sep"></div>
         <button class="u-drop-it red" onclick="doSignOut()">Sign Out</button>
       </div>
@@ -1247,7 +1247,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1208.1930]');
+console.log('[MyEiruv build v1208.1934]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -3194,10 +3194,8 @@ function _applyUserUI(user){
   var isCont=isApprovedCt||isAdmin;
   var ctBtn=document.getElementById('becomeContractorBtn');
   if(ctBtn)ctBtn.style.display=(isCont||isPendingCt)?'none':'block';
-  document.getElementById('dropAdminBtn').style.display=isAdmin?'flex':'none';
-  document.getElementById('dropMyZonesBtn').style.display=isCont?'flex':'none';
-  document.getElementById('dropEditBtn').style.display=isCont?'flex':'none';
-  document.getElementById('dropCreateBtn').style.display=isCont?'flex':'none';
+  document.getElementById('hdrAdminBtn').style.display=isAdmin?'flex':'none';
+  document.getElementById('hdrZonesBtn').style.display=(isCont&&!isAdmin)?'flex':'none';
   var brand=document.getElementById('hdrBrand');
   if(brand)brand.style.visibility=isCont?'hidden':'visible';
 }
@@ -3852,7 +3850,8 @@ function renderAdmin(sec){
     S.eruvin.forEach(function(e){var bc={up:'b-up',review:'b-rv',down:'b-dn'}[e.status];html+='<div class="acard"><div class="acard-row"><div><div class="acard-nm">'+e.name+'</div><div class="acard-mt">'+e.city+'</div></div><span class="badge '+bc+'">'+e.status+'</span></div><div class="act-row"><button class="act-btn ag" onclick="admStatus(\''+e.id+'\',\'up\')">Up</button><button class="act-btn ao" onclick="admStatus(\''+e.id+'\',\'review\')">Review</button><button class="act-btn ar" onclick="admStatus(\''+e.id+'\',\'down\')">Down</button></div></div>';});
     body.innerHTML=html;
   }else if(sec==='eruvin'){
-    var html='<span class="adm-sec">All Eiruvin</span><input class="fi" placeholder="Search by name, city or group" style="margin-bottom:10px" oninput="var q=this.value.toLowerCase();document.querySelectorAll(\'#admBody .acard\').forEach(function(c){c.style.display=!q||c.textContent.toLowerCase().indexOf(q)>=0?\'\':\'none\';})">';
+    var html='<div style="display:flex;gap:6px;margin-bottom:10px"><button class="btn btn-navy" style="flex:1" onclick="closeAdmin();openDraw(\'draw\')">\u2795 Create zone</button><button class="btn" style="flex:1;border:1px solid var(--border);background:#fff" onclick="closeAdmin();openZonePicker()">\u270f\ufe0f Edit a zone on the map</button></div>'
+      +'<span class="adm-sec">All Eiruvin</span><input class="fi" placeholder="Search by name, city or group" style="margin-bottom:10px" oninput="var q=this.value.toLowerCase();document.querySelectorAll(\'#admBody .acard\').forEach(function(c){c.style.display=!q||c.textContent.toLowerCase().indexOf(q)>=0?\'\':\'none\';})">';
     S.eruvin.forEach(function(e){
       var bc={up:'b-up',review:'b-rv',down:'b-dn'}[e.status];
       var contractors=e.contractors||(e.contractorEmail?[e.contractorEmail]:[]);
@@ -6523,7 +6522,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1208.1930</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1208.1934</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
