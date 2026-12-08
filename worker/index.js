@@ -500,14 +500,30 @@ function shownStatus(z) {
    Firestore REST helpers (signed in as the cron admin account)
    ══════════════════════════════════════════════════════════════════════════ */
 const FS_BASE = 'https://firestore.googleapis.com/v1/projects/myer-b23f6/databases/(default)/documents';
+let _cronWhy = '';
 async function cronToken(env) {
+  _cronWhy = '';
+  if (!env.FIREBASE_KEY) { _cronWhy = 'FIREBASE_KEY is not set in the worker.'; return ''; }
+  if (!env.CRON_EMAIL || !env.CRON_PASS) { _cronWhy = 'CRON_EMAIL and/or CRON_PASS are not set in the worker (Cloudflare \u2192 myeiruv-api \u2192 Settings \u2192 Variables and Secrets).'; return ''; }
   try {
     const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${env.FIREBASE_KEY}`, {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({email: env.CRON_EMAIL, password: env.CRON_PASS, returnSecureToken: true})
     });
-    return (await r.json()).idToken || '';
-  } catch (e) { return ''; }
+    const d = await r.json();
+    if (d.idToken) return d.idToken;
+    const code = ((d.error && d.error.message) || 'unknown').split(' ')[0];
+    _cronWhy = ({
+      EMAIL_NOT_FOUND: 'The background account (CRON_EMAIL) does not exist in Firebase \u2192 Authentication \u2192 Users.',
+      INVALID_PASSWORD: 'CRON_PASS does not match the background account\u2019s password in Firebase.',
+      INVALID_LOGIN_CREDENTIALS: 'The background account does not exist in Firebase, or CRON_PASS is wrong.',
+      OPERATION_NOT_ALLOWED: 'Email/Password sign-in is turned off in Firebase \u2192 Authentication \u2192 Sign-in method.',
+      PASSWORD_LOGIN_DISABLED: 'Email/Password sign-in is turned off in Firebase \u2192 Authentication \u2192 Sign-in method.',
+      USER_DISABLED: 'The background account is disabled in Firebase \u2192 Authentication \u2192 Users.',
+      INVALID_EMAIL: 'CRON_EMAIL is not a valid email address.'
+    })[code] || ('Firebase refused the background sign-in: ' + code);
+    return '';
+  } catch (e) { _cronWhy = 'Could not reach Firebase sign-in.'; return ''; }
 }
 function toFs(v) {
   if (v === null || v === undefined) return {nullValue: null};
@@ -811,7 +827,7 @@ async function zohoConnect(env, code, who) {
   const folders = await zohoGet(env, `accounts/${acc.accountId}/folders`, t.access_token);
   const inbox = (folders || []).find(f => (f.folderType || '').toLowerCase() === 'inbox' || (f.folderName || '').toLowerCase() === 'inbox');
   const token = await cronToken(env);
-  if (!token) return {ok: false, error: 'Zoho accepted the code, but the site could not sign in to its database (CRON_EMAIL / CRON_PASS). Generate a new code and try again; if it repeats, tell Claude.'};
+  if (!token) return {ok: false, error: 'Zoho accepted the code, but the site could not sign in to its database: ' + _cronWhy + ' Fix that, then generate a new code.'};
   const a = await fsPatch(env, 'config/zoho', {refreshToken: t.refresh_token, accountId: String(acc.accountId), inboxId: inbox ? String(inbox.folderId) : '',
     mailbox: acc.primaryEmailAddress || acc.mailboxAddress || '', connectedAt: new Date().toISOString(), connectedBy: who}, token);
   const b = await fsPatch(env, 'config/zohoStatus', {connected: true, mailbox: acc.primaryEmailAddress || acc.mailboxAddress || '', connectedAt: new Date().toISOString(), lastError: ''}, token);
@@ -820,7 +836,7 @@ async function zohoConnect(env, code, who) {
 }
 async function pollZoho(env, manual) {
   const token = await cronToken(env);
-  if (!token) return {ok: false, error: 'Worker could not sign in to the database.'};
+  if (!token) return {ok: false, error: 'The site could not sign in to its database: ' + _cronWhy};
   const cfg = await fsGet(env, 'config/zoho', token);
   if (!cfg || !cfg.refreshToken) return {ok: false, error: 'Zoho is not connected yet.'};
   const status = {lastPoll: new Date().toISOString(), lastError: '', lastFound: 0};
@@ -928,7 +944,7 @@ function signature(doc) {
 }
 async function pollWebsites(env) {
   const token = await cronToken(env);
-  if (!token) return {ok: false, error: 'Worker could not sign in to the database.'};
+  if (!token) return {ok: false, error: 'The site could not sign in to its database: ' + _cronWhy};
   const zones = (await fsListAll(env, 'zones', token)).filter(z => !z._deleted);
   const pages = groupsByUrl(zones);
   let found = 0; const errors = [];
