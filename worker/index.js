@@ -19,11 +19,18 @@ export default {
     let body; try{body=await req.json();}catch{return json({error:'bad json'},400,allow);}
     const action = req.headers.get('X-Action')||'anthropic';
 
-    if (action === 'zoho-connect' || action === 'zoho-poll') {
+    if (action === 'zoho-connect' || action === 'zoho-poll' || action === 'status-poll' || action === 'web-test') {
       const who = await verifyAdmin(env, body.idToken);
       if (!who) return json({error: 'Sign in as an admin first.'}, 403, allow);
       try {
-        const r = action === 'zoho-connect' ? await zohoConnect(env, String(body.code || '').trim(), who) : await pollZoho(env, true);
+        let r;
+        if (action === 'zoho-connect') r = await zohoConnect(env, String(body.code || '').trim(), who);
+        else if (action === 'web-test') r = await webTest(env, String(body.url || '').trim(), String(body.group || ''));
+        else if (action === 'status-poll') {
+          const w = await pollWebsites(env);
+          const z = await pollZoho(env, true);
+          r = {ok: true, web: w, zoho: z, found: (w.found || 0) + (z.found || 0)};
+        } else r = await pollZoho(env, true);
         return json(r, r.ok ? 200 : 400, allow);
       } catch (e) { return json({ok: false, error: String(e && e.message || e)}, 500, allow); }
     }
@@ -187,6 +194,7 @@ export default {
 
   async scheduled(event, env, ctx) {
     if (event.cron === ZOHO_CRON_FAST || event.cron === ZOHO_CRON_DAILY) {
+      ctx.waitUntil(pollWebsites(env).catch(e => console.log('[web] poll failed:', e && e.message)));
       ctx.waitUntil(pollZoho(env, false).catch(e => console.log('[zoho] poll failed:', e && e.message)));
       return;
     }
@@ -648,9 +656,10 @@ async function handleStatusEmail(message, env) {
   await processStatusMail(env, mail, zones, token);
 }
 
-async function processStatusMail(env, mail, zones, token) {
+async function processStatusMail(env, mail, zones, token, only) {
   const now = new Date().toISOString();
-  const matched = zones.filter(z => senderMatches(mail.from, z.statusEmailFrom));
+  const matched = only || zones.filter(z => senderMatches(mail.from, z.statusEmailFrom));
+  if (only && !matched.length) return null;
   const groups = [...new Set(matched.map(z => z.group || z.name))];
   const doc = {
     from: mail.from, fromName: mail.fromName, subject: mail.subject, emailDate: mail.date,
@@ -663,7 +672,7 @@ async function processStatusMail(env, mail, zones, token) {
     doc.summary = 'From a sender that is not linked to any group. If this eruv sends weekly status emails, add this sender to its group in Admin → Groups & status.';
   } else {
     const list = matched.map(z => `${z.id} | ${z.name}${z.group ? ' (group: ' + z.group + ')' : ''}`).join('\n');
-    const prompt = `You read weekly eruv status emails for MyEiruv. Decide, for each eruv listed below, whether this email says it is UP (kosher, may carry) or DOWN (not kosher, may not carry) for this coming Shabbos.
+    const prompt = `You read eruv status messages (emails or status web pages) for MyEiruv. Today is ${new Date().toUTCString()}. Decide, for each eruv listed below, whether this message says it is UP (kosher, may carry) or DOWN (not kosher, may not carry) for this coming Shabbos. If the status shown is clearly for a past week, use "unclear".
 
 Rules:
 - "up" only if the email clearly says that eruv/section (or the whole eruv system it belongs to) is up/kosher for this Shabbos.
@@ -713,6 +722,7 @@ Reply with JSON only, no other text:
       if (ai.is_status_email === false) doc.state = 'ignored';
       const clear = doc.proposals.length && doc.proposals.every(p => p.status !== 'unclear');
       const auto = matched.every(z => z.statusEmailAuto === true);
+      if (mail.dryRun) return doc;
       if (doc.state === 'pending' && clear && auto) {
         let ok = 0;
         for (const p of doc.proposals) {
@@ -727,6 +737,8 @@ Reply with JSON only, no other text:
     }
   }
 
+  if (mail.dryRun) return doc;
+  if (mail.skipIf && mail.skipIf(doc)) return doc;   // websites: nothing new to report
   await fsCreate(env, 'statusInbox', doc, token);
 
   if (doc.state === 'pending' && env.BREVO_KEY) {
@@ -741,7 +753,9 @@ Reply with JSON only, no other text:
       })
     });
   }
+  return doc;
 }
+
 function esc(s) { return String(s || '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
 
 
@@ -837,4 +851,84 @@ async function pollZoho(env, manual) {
   } catch (e) { status.lastError = String(e && e.message || e).slice(0, 300); }
   await fsPatch(env, 'config/zohoStatus', status, token);
   return status.lastError ? {ok: false, error: status.lastError} : {ok: true, found: status.lastFound};
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Status websites: open each group's status page (statusUrl) on the same
+   schedule, and when what the page SAYS changes, put it in the Status inbox
+   (or apply it, if the group allows automatic updates).
+   Per-page memory lives in Firestore config/web_<id> (cron account only).
+   ══════════════════════════════════════════════════════════════════════════ */
+async function sha(s) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+async function fetchStatusPage(url) {
+  const u = /^https?:\/\//i.test(url) ? url : 'https://' + url;
+  const r = await fetch(u, {headers: {'User-Agent': 'Mozilla/5.0 (compatible; MyEiruvStatusBot/1.0; +https://myeiruv.org)', 'Accept': 'text/html,*/*'}, redirect: 'follow'});
+  if (!r.ok) throw new Error(`the page answered ${r.status}`);
+  const html = await r.text();
+  const text = htmlToText(html.slice(0, 2e6));
+  const thin = text.replace(/\s+/g, ' ').length < 200;
+  return {url: u, host: new URL(u).host.replace(/^www\./, ''), text, thin};
+}
+function groupsByUrl(zones) {
+  const m = {};
+  zones.forEach(z => {
+    const u = String(z.statusUrl || '').trim();
+    if (!u) return;
+    const k = u.replace(/^https?:\/\//i, '').replace(/^www\./, '').replace(/\/+$/, '').toLowerCase();
+    (m[k] = m[k] || {url: u, zones: []}).zones.push(z);
+  });
+  return m;
+}
+function signature(doc) {
+  return (doc.proposals || []).map(p => p.zoneId + ':' + p.status + ':' + String(p.note || '').toLowerCase().replace(/\s+/g, ' ').trim()).sort().join('|');
+}
+async function pollWebsites(env) {
+  const token = await cronToken(env);
+  if (!token) return {ok: false, error: 'Worker could not sign in to the database.'};
+  const zones = (await fsListAll(env, 'zones', token)).filter(z => !z._deleted);
+  const pages = groupsByUrl(zones);
+  let found = 0; const errors = [];
+  for (const [key, pg] of Object.entries(pages)) {
+    const id = 'web_' + (await sha(key)).slice(0, 24);
+    const mem = (await fsGet(env, 'config/' + id, token)) || {};
+    const upd = {url: pg.url, lastCheck: new Date().toISOString(), lastError: ''};
+    try {
+      const page = await fetchStatusPage(pg.url);
+      if (page.thin) throw new Error('the page shows almost no text (its status may be a picture or load by script)');
+      const h = await sha(page.text);
+      if (h !== mem.textHash) {
+        upd.textHash = h;
+        const doc = await processStatusMail(env, {
+          from: 'web@' + page.host, fromName: page.host + ' website', subject: 'Status page: ' + page.host,
+          date: new Date().toUTCString(), receivedAt: new Date().toISOString(), text: page.text,
+          skipIf: d => signature(d) === (mem.resultSig || '') || d.state === 'ignored'
+        }, zones, token, pg.zones);
+        if (doc) {
+          const sig = signature(doc);
+          if (sig !== (mem.resultSig || '') && doc.state !== 'ignored') found++;
+          upd.resultSig = sig;
+          upd.lastChange = new Date().toISOString();
+        }
+      }
+    } catch (e) { upd.lastError = String(e && e.message || e).slice(0, 200); errors.push(pg.url + ': ' + upd.lastError); }
+    await fsPatch(env, 'config/' + id, upd, token);
+  }
+  await fsPatch(env, 'config/zohoStatus', {webLastPoll: new Date().toISOString(), webPages: Object.keys(pages).length, webErrors: errors.join('\n').slice(0, 800)}, token);
+  return {ok: true, found, pages: Object.keys(pages).length, errors};
+}
+// Admin "Test" button: read one status page now, show what it says, change nothing.
+async function webTest(env, url, group) {
+  if (!url) return {ok: false, error: 'Enter the status website first.'};
+  const token = await cronToken(env);
+  const zones = (await fsListAll(env, 'zones', token)).filter(z => !z._deleted);
+  const mine = zones.filter(z => group ? z.group === group : true).slice(0, 80);
+  let page;
+  try { page = await fetchStatusPage(url); } catch (e) { return {ok: false, error: 'Could not open the page: ' + (e && e.message || e)}; }
+  if (page.thin) return {ok: false, error: 'The page opened but shows almost no text. Its status may be a picture or load by script, so this site needs the email route instead.', sample: page.text.slice(0, 300)};
+  const doc = await processStatusMail(env, {from: 'web@' + page.host, fromName: page.host + ' website', subject: 'Test', date: new Date().toUTCString(), text: page.text, dryRun: true}, zones, token, mine);
+  return {ok: true, summary: doc ? doc.summary : '', proposals: doc ? doc.proposals : [], sample: page.text.slice(0, 600)};
 }
