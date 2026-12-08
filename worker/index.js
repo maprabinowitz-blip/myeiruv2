@@ -19,6 +19,15 @@ export default {
     let body; try{body=await req.json();}catch{return json({error:'bad json'},400,allow);}
     const action = req.headers.get('X-Action')||'anthropic';
 
+    if (action === 'zoho-connect' || action === 'zoho-poll') {
+      const who = await verifyAdmin(env, body.idToken);
+      if (!who) return json({error: 'Sign in as an admin first.'}, 403, allow);
+      try {
+        const r = action === 'zoho-connect' ? await zohoConnect(env, String(body.code || '').trim(), who) : await pollZoho(env, true);
+        return json(r, r.ok ? 200 : 400, allow);
+      } catch (e) { return json({ok: false, error: String(e && e.message || e)}, 500, allow); }
+    }
+
     if (action === 'anthropic') {
       const res = await fetch('https://api.anthropic.com/v1/messages',{
         method:'POST', headers:{'Content-Type':'application/json','x-api-key':env.ANTHROPIC_KEY,'anthropic-version':'2023-06-01'},
@@ -177,6 +186,10 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
+    if (event.cron === ZOHO_CRON_FAST || event.cron === ZOHO_CRON_DAILY) {
+      ctx.waitUntil(pollZoho(env, false).catch(e => console.log('[zoho] poll failed:', e && e.message)));
+      return;
+    }
     if (event.cron === BOUNDARY_WATCH_CRON) {
       ctx.waitUntil(runBoundaryWatch(env));
     } else {
@@ -187,6 +200,9 @@ export default {
 
 // Must match the boundary-watch entry in wrangler.toml
 const BOUNDARY_WATCH_CRON = '0 22 * * 4';
+// Zoho status-email checks (must match wrangler.toml): every 15 min Thu+Fri (UTC), once a day otherwise
+const ZOHO_CRON_FAST = '*/15 * * * 4,5';
+const ZOHO_CRON_DAILY = '30 14 * * 0,1,2,3,6';
 
 function json(obj,status,origin){return cors(JSON.stringify(obj),status,origin);}
 function cors(body,status,origin){
@@ -628,14 +644,18 @@ async function handleStatusEmail(message, env) {
   if (!mail.from) mail.from = String(message.from || '').toLowerCase();
   const token = await cronToken(env);
   if (!token) { console.log('[email] no cron token'); return; }
-  const now = new Date().toISOString();
-
   const zones = (await fsListAll(env, 'zones', token)).filter(z => !z._deleted);
+  await processStatusMail(env, mail, zones, token);
+}
+
+async function processStatusMail(env, mail, zones, token) {
+  const now = new Date().toISOString();
   const matched = zones.filter(z => senderMatches(mail.from, z.statusEmailFrom));
   const groups = [...new Set(matched.map(z => z.group || z.name))];
   const doc = {
     from: mail.from, fromName: mail.fromName, subject: mail.subject, emailDate: mail.date,
-    receivedAt: now, text: mail.text.slice(0, 20000), group: groups.join(', '),
+    receivedAt: mail.receivedAt || now, text: mail.text.slice(0, 20000), group: groups.join(', '),
+    zohoId: mail.zohoId || '',
     summary: '', proposals: [], state: 'pending'
   };
 
@@ -697,7 +717,7 @@ Reply with JSON only, no other text:
         let ok = 0;
         for (const p of doc.proposals) {
           if (await fsPatch(env, 'zones/' + p.zoneId, {
-            status: p.status, note: p.note, statusAt: now, statusSource: 'email',
+            status: p.status, note: p.note, statusAt: mail.receivedAt || now, statusSource: 'email',
             checkedBy: 'Email from ' + (mail.from.split('@')[1] || mail.from)
           }, token)) ok++;
         }
@@ -723,3 +743,95 @@ Reply with JSON only, no other text:
   }
 }
 function esc(s) { return String(s || '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Zoho Mail: read status emails straight from the admin's Zoho inbox.
+   Only messages FROM senders listed on a group (statusEmailFrom) are opened;
+   everything else is left alone. Secrets: ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET
+   (worker env); ZOHO_DC = com | eu | in | com.au (default com).
+   The refresh token lives in Firestore config/zoho, readable only by the cron account.
+   ══════════════════════════════════════════════════════════════════════════ */
+async function verifyAdmin(env, idToken) {
+  if (!idToken) return '';
+  try {
+    const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${env.FIREBASE_KEY}`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({idToken})
+    });
+    const email = (((await r.json()).users || [])[0] || {}).email || '';
+    return ['maprabinowitz@gmail.com', 'myeiruv@gmail.com'].includes(email.toLowerCase()) ? email : '';
+  } catch (e) { return ''; }
+}
+function zohoHosts(env) {
+  const dc = env.ZOHO_DC || 'com';
+  return {accounts: `https://accounts.zoho.${dc}`, mail: `https://mail.zoho.${dc}`};
+}
+async function zohoToken(env, params) {
+  const q = new URLSearchParams(Object.assign({client_id: env.ZOHO_CLIENT_ID, client_secret: env.ZOHO_CLIENT_SECRET}, params));
+  const r = await fetch(`${zohoHosts(env).accounts}/oauth/v2/token?${q}`, {method: 'POST'});
+  return await r.json();
+}
+async function zohoGet(env, path, access) {
+  const r = await fetch(`${zohoHosts(env).mail}/api/${path}`, {headers: {Authorization: `Zoho-oauthtoken ${access}`}});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`Zoho ${r.status}: ${JSON.stringify(d.status || d).slice(0, 200)}`);
+  return d.data;
+}
+async function fsGet(env, path, token) {
+  const r = await fetch(`${FS_BASE}/${path}?key=${env.FIREBASE_KEY}`, {headers: {Authorization: `Bearer ${token}`}});
+  if (!r.ok) return null;
+  const d = await r.json();
+  return Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, fromFs(v)]));
+}
+async function zohoConnect(env, code, who) {
+  if (!env.ZOHO_CLIENT_ID || !env.ZOHO_CLIENT_SECRET) return {ok: false, error: 'ZOHO_CLIENT_ID / ZOHO_CLIENT_SECRET are not set in the worker yet.'};
+  if (!code) return {ok: false, error: 'Paste the code from Zoho first.'};
+  const t = await zohoToken(env, {grant_type: 'authorization_code', code});
+  if (!t.refresh_token) return {ok: false, error: 'Zoho did not accept the code (' + (t.error || 'no refresh token') + '). Codes expire after a few minutes; generate a new one.'};
+  const accounts = await zohoGet(env, 'accounts', t.access_token);
+  const acc = (accounts || [])[0];
+  if (!acc) return {ok: false, error: 'Connected, but no Zoho mail account was found.'};
+  const folders = await zohoGet(env, `accounts/${acc.accountId}/folders`, t.access_token);
+  const inbox = (folders || []).find(f => (f.folderType || '').toLowerCase() === 'inbox' || (f.folderName || '').toLowerCase() === 'inbox');
+  const token = await cronToken(env);
+  await fsPatch(env, 'config/zoho', {refreshToken: t.refresh_token, accountId: String(acc.accountId), inboxId: inbox ? String(inbox.folderId) : '',
+    mailbox: acc.primaryEmailAddress || acc.mailboxAddress || '', connectedAt: new Date().toISOString(), connectedBy: who}, token);
+  await fsPatch(env, 'config/zohoStatus', {connected: true, mailbox: acc.primaryEmailAddress || acc.mailboxAddress || '', connectedAt: new Date().toISOString(), lastError: ''}, token);
+  return {ok: true, mailbox: acc.primaryEmailAddress || acc.mailboxAddress || ''};
+}
+async function pollZoho(env, manual) {
+  const token = await cronToken(env);
+  if (!token) return {ok: false, error: 'Worker could not sign in to the database.'};
+  const cfg = await fsGet(env, 'config/zoho', token);
+  if (!cfg || !cfg.refreshToken) return {ok: false, error: 'Zoho is not connected yet.'};
+  const status = {lastPoll: new Date().toISOString(), lastError: '', lastFound: 0};
+  try {
+    const t = await zohoToken(env, {grant_type: 'refresh_token', refresh_token: cfg.refreshToken});
+    if (!t.access_token) throw new Error('Zoho refused the saved connection (' + (t.error || '?') + '). Connect again.');
+    const zones = (await fsListAll(env, 'zones', token)).filter(z => !z._deleted);
+    const rules = [...new Set(zones.map(z => String(z.statusEmailFrom || '').trim().toLowerCase()).filter(Boolean))];
+    if (!rules.length) { await fsPatch(env, 'config/zohoStatus', status, token); return {ok: true, found: 0, note: 'No group has a status-email sender set yet.'}; }
+    const seen = new Set((await fsListAll(env, 'statusInbox', token)).map(m => m.zohoId).filter(Boolean));
+    const qs = cfg.inboxId ? `folderId=${cfg.inboxId}&` : '';
+    const list = await zohoGet(env, `accounts/${cfg.accountId}/messages/view?${qs}limit=100&sortorder=false`, t.access_token) || [];
+    const since = Date.now() - 8 * 864e5;
+    for (const m of list) {
+      const from = String(m.fromAddress || m.sender || '').replace(/^.*<|>.*$/g, '').trim().toLowerCase();
+      const id = String(m.messageId || '');
+      if (!id || seen.has(id) || Number(m.receivedTime || 0) < since) continue;
+      if (!rules.some(r => senderMatches(from, r))) continue;
+      let html = '';
+      try {
+        const c = await zohoGet(env, `accounts/${cfg.accountId}/folders/${m.folderId || cfg.inboxId}/messages/${id}/content`, t.access_token);
+        html = (c && c.content) || '';
+      } catch (e) { html = m.summary || ''; }
+      await processStatusMail(env, {
+        from, fromName: m.sender || from, subject: m.subject || '', date: new Date(Number(m.receivedTime)).toUTCString(),
+        receivedAt: new Date(Number(m.receivedTime)).toISOString(), text: htmlToText(html) || String(m.summary || ''), zohoId: id
+      }, zones, token);
+      seen.add(id); status.lastFound++;
+    }
+  } catch (e) { status.lastError = String(e && e.message || e).slice(0, 300); }
+  await fsPatch(env, 'config/zohoStatus', status, token);
+  return status.lastError ? {ok: false, error: status.lastError} : {ok: true, found: status.lastFound};
+}

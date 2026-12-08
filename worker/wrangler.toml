@@ -5,5 +5,7 @@ compatibility_date = "2024-01-01"
 [triggers]
 crons = [
   "0 11,12,13,14,15,16 * * 5",  # Friday status alerts: 7am-12pm ET
-  "0 22 * * 4"                  # Boundary watch: Thursday 6pm ET (see BOUNDARY_WATCH_CRON)
+  "0 22 * * 4",                 # Boundary watch: Thursday 6pm ET (see BOUNDARY_WATCH_CRON)
+  "*/15 * * * 4,5",             # Zoho status emails: every 15 min Thursday + Friday
+  "30 14 * * 0,1,2,3,6"         # Zoho status emails: once a day otherwise (9:30am ET)
 ]

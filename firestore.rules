@@ -68,6 +68,14 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // ── CONFIG: Zoho connection (secret) is for the worker's cron account only;
+    //    admins may read the non-secret zohoStatus doc ──
+    match /config/{cfgId} {
+      allow read: if (isSignedIn() && request.auth.token.email == 'cron@myeiruv.org') ||
+        (isAdmin() && cfgId == 'zohoStatus');
+      allow write: if isSignedIn() && request.auth.token.email == 'cron@myeiruv.org';
+    }
+
     // Default deny everything else
     match /{document=**} {
       allow read, write: if false;
