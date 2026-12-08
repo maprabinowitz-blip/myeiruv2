@@ -811,9 +811,11 @@ async function zohoConnect(env, code, who) {
   const folders = await zohoGet(env, `accounts/${acc.accountId}/folders`, t.access_token);
   const inbox = (folders || []).find(f => (f.folderType || '').toLowerCase() === 'inbox' || (f.folderName || '').toLowerCase() === 'inbox');
   const token = await cronToken(env);
-  await fsPatch(env, 'config/zoho', {refreshToken: t.refresh_token, accountId: String(acc.accountId), inboxId: inbox ? String(inbox.folderId) : '',
+  if (!token) return {ok: false, error: 'Zoho accepted the code, but the site could not sign in to its database (CRON_EMAIL / CRON_PASS). Generate a new code and try again; if it repeats, tell Claude.'};
+  const a = await fsPatch(env, 'config/zoho', {refreshToken: t.refresh_token, accountId: String(acc.accountId), inboxId: inbox ? String(inbox.folderId) : '',
     mailbox: acc.primaryEmailAddress || acc.mailboxAddress || '', connectedAt: new Date().toISOString(), connectedBy: who}, token);
-  await fsPatch(env, 'config/zohoStatus', {connected: true, mailbox: acc.primaryEmailAddress || acc.mailboxAddress || '', connectedAt: new Date().toISOString(), lastError: ''}, token);
+  const b = await fsPatch(env, 'config/zohoStatus', {connected: true, mailbox: acc.primaryEmailAddress || acc.mailboxAddress || '', connectedAt: new Date().toISOString(), lastError: ''}, token);
+  if (!a || !b) return {ok: false, error: 'Zoho accepted the code, but saving the connection was refused by the database. Check that the Firestore rules with the "config" block are published, then generate a NEW code and connect again.'};
   return {ok: true, mailbox: acc.primaryEmailAddress || acc.mailboxAddress || ''};
 }
 async function pollZoho(env, manual) {
