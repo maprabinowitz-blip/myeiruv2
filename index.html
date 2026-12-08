@@ -1247,7 +1247,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1208.1929]');
+console.log('[MyEiruv build v1208.1930]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -3586,7 +3586,7 @@ function renderInboxAdmin(body,opts){
         +(m.state==='pending'?'<div style="display:flex;gap:6px;margin-top:6px">'
           +(props.length?'<button class="btn btn-navy" style="flex:1" data-i="'+mi+'" onclick="inboxApply(+this.dataset.i)">Apply</button>':'')
           +'<button class="ct-act" style="background:#f2f2f2;color:#555" data-i="'+mi+'" onclick="inboxSetState(+this.dataset.i,\'rejected\')">Reject</button></div>':'')
-        +'<details style="margin-top:6px"><summary style="cursor:pointer;font-size:.74rem;color:var(--muted)">Original email</summary>'
+        +'<details style="margin-top:6px"><summary style="cursor:pointer;font-size:.74rem;color:var(--muted)">Original text</summary>'
         +'<div style="white-space:pre-wrap;font-size:.74rem;max-height:240px;overflow:auto;background:#fafafa;border-radius:6px;padding:8px;margin-top:4px">'+_stEsc(m.text||'')+'</div></details>'
         +'</div>';
     });
@@ -3619,7 +3619,7 @@ function renderWeekAdmin(body){
       +'<button class="ct-act" style="background:#fbeaea;color:#b91c1c" data-g="'+_stEsc(g)+'" onclick="groupSetStatus(this.dataset.g,\'down\')">✕ Down</button>'
       +'</div></div>';
   });
-  if(loose)html+='<div style="font-size:.76rem;color:var(--muted);margin-top:6px">'+loose+' eiruvin aren’t in a group. Set them one by one in <a href="#" onclick="document.querySelectorAll(\'.anav\')[1].click();return false">Eiruvin</a>, or group them in <a href="#" onclick="document.querySelectorAll(\'.anav\')[2].click();return false">Sources</a>.</div>';
+  if(loose)html+='<div style="font-size:.76rem;color:var(--muted);margin-top:6px">'+loose+(loose===1?' eiruv isn’t':' eiruvin aren’t')+' in a group. Set them one by one in <a href="#" onclick="document.querySelectorAll(\'.anav\')[1].click();return false">Eiruvin</a>, or group them in <a href="#" onclick="document.querySelectorAll(\'.anav\')[2].click();return false">Sources</a>.</div>';
   body.innerHTML=html;
   renderInboxAdmin(document.getElementById('weekInbox'),{pendingOnly:true});
 }
@@ -6523,7 +6523,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1208.1929</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1208.1930</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
