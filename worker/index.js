@@ -864,14 +864,52 @@ async function sha(s) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
+const STATUS_UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36 MyEiruvStatus/1.0', 'Accept': 'text/html,application/xhtml+xml,*/*'};
+async function getHtml(u) {
+  const r = await fetch(u, {headers: STATUS_UA, redirect: 'follow'});
+  if (!r.ok) throw new Error(`the page answered ${r.status}`);
+  return await r.text();
+}
+// Many eruv sites list dated links ("Status for December 04, 2026") instead of the status itself.
+// Find the newest such link, so we can read the actual status behind it.
+function newestStatusLink(html, base) {
+  const MON = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+  let best = null;
+  const re = /<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(html))) {
+    const label = htmlToText(m[2]).replace(/\s+/g, ' ').trim();
+    if (!/status|eruv|eiruv|shabbos|shabbat/i.test(label + ' ' + m[1])) continue;
+    let t = NaN;
+    const a = label.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/i);
+    const b = label.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{2,4})\b/);
+    if (a) t = Date.UTC(+a[3], MON[a[1].toLowerCase().slice(0, 3)], +a[2]);
+    else if (b) t = Date.UTC(+(b[3].length === 2 ? '20' + b[3] : b[3]), +b[1] - 1, +b[2]);
+    if (isNaN(t)) continue;
+    let href;
+    try { href = new URL(m[1].replace(/&amp;/g, '&'), base).href; } catch (e) { continue; }
+    if (!/^https?:/.test(href)) continue;
+    if (!best || t > best.t) best = {t, href, label};
+  }
+  return best;
+}
 async function fetchStatusPage(url) {
   const u = /^https?:\/\//i.test(url) ? url : 'https://' + url;
-  const r = await fetch(u, {headers: {'User-Agent': 'Mozilla/5.0 (compatible; MyEiruvStatusBot/1.0; +https://myeiruv.org)', 'Accept': 'text/html,*/*'}, redirect: 'follow'});
-  if (!r.ok) throw new Error(`the page answered ${r.status}`);
-  const html = await r.text();
-  const text = htmlToText(html.slice(0, 2e6));
+  const html = await getHtml(u);
+  let text = htmlToText(html.slice(0, 2e6));
+  let via = '';
+  const link = newestStatusLink(html, u);
+  if (link && Date.now() - link.t < 21 * 864e5) {      // only follow a link from the last 3 weeks
+    try {
+      const inner = htmlToText((await getHtml(link.href)).slice(0, 2e6));
+      if (inner.replace(/\s+/g, ' ').length > 80) {
+        via = link.label;
+        text = 'Newest status posted on ' + u + ': "' + link.label + '"\n\n' + inner;
+      }
+    } catch (e) { /* fall back to the list page itself */ }
+  }
   const thin = text.replace(/\s+/g, ' ').length < 200;
-  return {url: u, host: new URL(u).host.replace(/^www\./, ''), text, thin};
+  return {url: u, host: new URL(u).host.replace(/^www\./, ''), text, thin, via};
 }
 function groupsByUrl(zones) {
   const m = {};
@@ -930,5 +968,5 @@ async function webTest(env, url, group) {
   try { page = await fetchStatusPage(url); } catch (e) { return {ok: false, error: 'Could not open the page: ' + (e && e.message || e)}; }
   if (page.thin) return {ok: false, error: 'The page opened but shows almost no text. Its status may be a picture or load by script, so this site needs the email route instead.', sample: page.text.slice(0, 300)};
   const doc = await processStatusMail(env, {from: 'web@' + page.host, fromName: page.host + ' website', subject: 'Test', date: new Date().toUTCString(), text: page.text, dryRun: true}, zones, token, mine);
-  return {ok: true, summary: doc ? doc.summary : '', proposals: doc ? doc.proposals : [], sample: page.text.slice(0, 600)};
+  return {ok: true, via: page.via || '', summary: doc ? doc.summary : '', proposals: doc ? doc.proposals : [], sample: page.text.slice(0, 600)};
 }
