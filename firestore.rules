@@ -63,6 +63,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // ── STATUS INBOX: emails sent to status@myeiruv.org, written by the worker (cron account); admin only ──
+    match /statusInbox/{msgId} {
+      allow read, write: if isAdmin();
+    }
+
     // Default deny everything else
     match /{document=**} {
       allow read, write: if false;

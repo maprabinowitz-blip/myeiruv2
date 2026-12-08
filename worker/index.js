@@ -171,6 +171,11 @@ export default {
 
   // Cloudflare only invokes `scheduled` when it is a method on the default
   // export. Route each cron expression to its job.
+  // Incoming mail (Cloudflare Email Routing: status@myeiruv.org -> this worker)
+  async email(message, env, ctx) {
+    ctx.waitUntil(handleStatusEmail(message, env).catch(e => console.log('[email] failed:', e && e.message)));
+  },
+
   async scheduled(event, env, ctx) {
     if (event.cron === BOUNDARY_WATCH_CRON) {
       ctx.waitUntil(runBoundaryWatch(env));
@@ -334,20 +339,15 @@ async function runFridayAlerts(event, env, ctx) {
     };
   }).filter(a => a.active && a.userEmail);
 
-  // Load zones to get current status
-  const zonesRes = await fetch(`https://firestore.googleapis.com/v1/projects/myer-b23f6/databases/(default)/documents/zones?pageSize=100&key=${env.FIREBASE_KEY}`, {headers: authHdr});
-  const zonesData = await zonesRes.json();
+  // Load ALL zones (paged) and work out the status a person should see
   const zones = {};
-  (zonesData.documents||[]).forEach(d => {
-    const f = d.fields||{};
-    const id = d.name.split('/').pop();
-    zones[id] = {
-      name: f.name?.stringValue||id,
-      status: f.status?.stringValue||'up',
-      note: f.note?.stringValue||'',
-      city: f.city?.stringValue||'',
+  for (const z of await fsListAll(env, 'zones', idToken)) {
+    if (z._deleted) continue;
+    zones[z.id] = {
+      name: z.name || z.id, note: z.note || '', city: z.city || '',
+      status: shownStatus(z), statusUrl: z.statusUrl || '', hotline: z.hotline || ''
     };
-  });
+  }
 
   // Send to alerts where fridayTime matches current hour
   const currentHour = String(hour).padStart(2,'0')+':00';
@@ -356,8 +356,11 @@ async function runFridayAlerts(event, env, ctx) {
   for (const alert of toSend) {
     const zone = Object.values(zones).find(z => z.name === alert.eruvName);
     if (!zone) continue;
-    const sl = {up:'✅ Up & Kosher',review:'⚠️ Under Review',down:'❌ Down'};
-    const sc = {up:'#16a05a',review:'#d97706',down:'#d03030'};
+    const sl = {up:'✅ Up & Kosher',review:'⚠️ Under Review',down:'❌ Down',stale:'⏳ Not confirmed this week',ext:'ℹ️ Check with the eiruv'};
+    const sc = {up:'#16a05a',review:'#d97706',down:'#d03030',stale:'#5a6474',ext:'#3c5384'};
+    const where = [zone.statusUrl ? `<a href="${zone.statusUrl.startsWith('http')?zone.statusUrl:'https://'+zone.statusUrl}" style="color:#2563b0">${zone.statusUrl.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'')}</a>` : '', zone.hotline ? `☎ ${zone.hotline}` : ''].filter(Boolean).join(' · ');
+    const extra = (zone.status==='ext'||zone.status==='stale')
+      ? `<p style="margin:8px 0 0;color:#444;font-size:14px">MyEiruv has no confirmation for this eiruv this week. Check with the eiruv before Shabbos${where?': '+where:'.'}</p>` : '';
     if (alert.viaEmail && alert.userEmail) {
       await fetch('https://api.brevo.com/v3/smtp/email', {
         method:'POST', headers:{'Content-Type':'application/json','api-key':env.BREVO_KEY},
@@ -365,7 +368,7 @@ async function runFridayAlerts(event, env, ctx) {
           sender:{name:'MyEiruv',email:'noreply@myeiruv.org'},
           to:[{email:alert.userEmail,name:alert.userName||alert.userEmail}],
           subject:`${alert.eruvName} — Shabbos Status Update`,
-          htmlContent:`<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto"><div style="background:linear-gradient(135deg,#0a1628,#1a3055);padding:24px 32px"><h1 style="color:#fff;margin:0;font-size:20px">MyEiruv</h1><p style="color:rgba(255,255,255,.6);margin:4px 0 0;font-size:12px;letter-spacing:2px">SHABBOS STATUS UPDATE</p></div><div style="padding:28px 32px"><h2 style="margin:0 0 4px;color:#0f1f38">${alert.eruvName}</h2><p style="color:#6b7a99;margin:0 0 16px">${alert.city}</p><div style="border-left:4px solid ${sc[zone.status]||'#666'};padding:12px 16px;background:#f4f6fb;border-radius:0 8px 8px 0"><p style="margin:0;font-size:18px;font-weight:700;color:${sc[zone.status]||'#666'}">${sl[zone.status]||zone.status}</p>${zone.note?`<p style="margin:8px 0 0;color:#444;font-size:14px">${zone.note}</p>`:''}</div><p style="margin-top:16px"><a href="https://myeiruv.org" style="color:#2563b0">View on MyEiruv →</a></p><p style="font-size:11px;color:#999">Reply STOP to unsubscribe from Friday reminders.</p></div></div>`
+          htmlContent:`<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto"><div style="background:linear-gradient(135deg,#0a1628,#1a3055);padding:24px 32px"><h1 style="color:#fff;margin:0;font-size:20px">MyEiruv</h1><p style="color:rgba(255,255,255,.6);margin:4px 0 0;font-size:12px;letter-spacing:2px">SHABBOS STATUS UPDATE</p></div><div style="padding:28px 32px"><h2 style="margin:0 0 4px;color:#0f1f38">${alert.eruvName}</h2><p style="color:#6b7a99;margin:0 0 16px">${alert.city}</p><div style="border-left:4px solid ${sc[zone.status]||'#666'};padding:12px 16px;background:#f4f6fb;border-radius:0 8px 8px 0"><p style="margin:0;font-size:18px;font-weight:700;color:${sc[zone.status]||'#666'}">${sl[zone.status]||zone.status}</p>${zone.note?`<p style="margin:8px 0 0;color:#444;font-size:14px">${zone.note}</p>`:''}${extra}</div><p style="margin-top:16px"><a href="https://myeiruv.org" style="color:#2563b0">View on MyEiruv →</a></p><p style="font-size:11px;color:#999">Reply STOP to unsubscribe from Friday reminders.</p></div></div>`
         })
       });
     }
@@ -454,3 +457,269 @@ async function runBoundaryWatch(env) {
   });
   console.log(`[Watch] flagged ${changes.length} change(s), ${errors.length} error(s)`);
 }
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Shared: the status to SHOW (must match stOf() in index.html)
+   ══════════════════════════════════════════════════════════════════════════ */
+const STATUS_FRESH_DAYS = 7;
+function shownStatus(z) {
+  if (z.status === 'down') return 'down';
+  const t = z.statusAt ? Date.parse(z.statusAt) : NaN;
+  const fresh = !isNaN(t) && Date.now() - t <= STATUS_FRESH_DAYS * 864e5;
+  if (z.status === 'up' && fresh) return 'up';
+  if (z.statusMode === 'tracked') return z.status === 'review' ? 'review' : 'stale';
+  return 'ext';
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Firestore REST helpers (signed in as the cron admin account)
+   ══════════════════════════════════════════════════════════════════════════ */
+const FS_BASE = 'https://firestore.googleapis.com/v1/projects/myer-b23f6/databases/(default)/documents';
+async function cronToken(env) {
+  try {
+    const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${env.FIREBASE_KEY}`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({email: env.CRON_EMAIL, password: env.CRON_PASS, returnSecureToken: true})
+    });
+    return (await r.json()).idToken || '';
+  } catch (e) { return ''; }
+}
+function toFs(v) {
+  if (v === null || v === undefined) return {nullValue: null};
+  if (typeof v === 'boolean') return {booleanValue: v};
+  if (typeof v === 'number') return Number.isInteger(v) ? {integerValue: String(v)} : {doubleValue: v};
+  if (Array.isArray(v)) return {arrayValue: {values: v.map(toFs)}};
+  if (typeof v === 'object') return {mapValue: {fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, toFs(x)]))}};
+  return {stringValue: String(v)};
+}
+function fromFs(v) {
+  if (!v) return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return v.doubleValue;
+  if ('timestampValue' in v) return v.timestampValue;
+  if ('nullValue' in v) return null;
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(fromFs);
+  if ('mapValue' in v) return Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, fromFs(x)]));
+  return null;
+}
+async function fsListAll(env, col, token) {
+  const out = []; let page = '';
+  for (let i = 0; i < 20; i++) {
+    const r = await fetch(`${FS_BASE}/${col}?pageSize=300${page ? '&pageToken=' + encodeURIComponent(page) : ''}&key=${env.FIREBASE_KEY}`,
+      {headers: token ? {Authorization: `Bearer ${token}`} : {}});
+    const d = await r.json();
+    (d.documents || []).forEach(doc => {
+      const o = {id: doc.name.split('/').pop()};
+      for (const [k, v] of Object.entries(doc.fields || {})) if (k !== 'coords' && k !== 'exclusions') o[k] = fromFs(v);
+      out.push(o);
+    });
+    if (!d.nextPageToken) break; page = d.nextPageToken;
+  }
+  return out;
+}
+async function fsCreate(env, col, data, token) {
+  const r = await fetch(`${FS_BASE}/${col}?key=${env.FIREBASE_KEY}`, {
+    method: 'POST', headers: {'Content-Type': 'application/json', Authorization: `Bearer ${token}`},
+    body: JSON.stringify({fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFs(v)]))})
+  });
+  return r.ok;
+}
+async function fsPatch(env, path, data, token) {
+  const mask = Object.keys(data).map(k => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&');
+  const r = await fetch(`${FS_BASE}/${path}?${mask}&key=${env.FIREBASE_KEY}`, {
+    method: 'PATCH', headers: {'Content-Type': 'application/json', Authorization: `Bearer ${token}`},
+    body: JSON.stringify({fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFs(v)]))})
+  });
+  return r.ok;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Minimal MIME reading (no dependencies): subject, from, date, plain text
+   ══════════════════════════════════════════════════════════════════════════ */
+function decodeWords(s) {   // =?utf-8?B?...?= / =?utf-8?Q?...?= in headers
+  return String(s || '').replace(/=\?([^?]+)\?([BbQq])\?([^?]*)\?=/g, (m, cs, enc, txt) => {
+    try {
+      const bytes = enc.toUpperCase() === 'B'
+        ? Uint8Array.from(atob(txt), c => c.charCodeAt(0))
+        : qpBytes(txt.replace(/_/g, ' '));
+      return new TextDecoder(cs.toLowerCase()).decode(bytes);
+    } catch (e) { return txt; }
+  });
+}
+function qpBytes(s) {
+  s = s.replace(/=\r?\n/g, '');
+  const out = [];
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '=' && /^[0-9A-Fa-f]{2}$/.test(s.substr(i + 1, 2))) { out.push(parseInt(s.substr(i + 1, 2), 16)); i += 2; }
+    else out.push(s.charCodeAt(i) & 255);
+  }
+  return new Uint8Array(out);
+}
+function splitHead(part) {
+  const i = part.search(/\r?\n\r?\n/);
+  const head = i < 0 ? part : part.slice(0, i), body = i < 0 ? '' : part.slice(i).replace(/^\r?\n\r?\n/, '');
+  const hdr = {};
+  head.replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/).forEach(l => {
+    const j = l.indexOf(':'); if (j > 0) hdr[l.slice(0, j).trim().toLowerCase()] = l.slice(j + 1).trim();
+  });
+  return {hdr, body};
+}
+function decodeBody(body, hdr) {
+  const enc = (hdr['content-transfer-encoding'] || '').toLowerCase();
+  const cs = ((hdr['content-type'] || '').match(/charset="?([^";]+)/i) || [])[1] || 'utf-8';
+  let bytes;
+  try {
+    if (enc === 'base64') bytes = Uint8Array.from(atob(body.replace(/\s+/g, '')), c => c.charCodeAt(0));
+    else if (enc === 'quoted-printable') bytes = qpBytes(body);
+    else bytes = Uint8Array.from(body, c => c.charCodeAt(0) & 255);
+    return new TextDecoder(cs.toLowerCase()).decode(bytes);
+  } catch (e) { return body; }
+}
+function htmlToText(h) {
+  return h.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"').replace(/[ \t]+/g, ' ').replace(/\n\s*\n\s*\n+/g, '\n\n').trim();
+}
+function bestText(part) {   // walk multiparts; prefer text/plain, else text/html
+  const {hdr, body} = splitHead(part);
+  const ct = (hdr['content-type'] || 'text/plain').toLowerCase();
+  if (ct.startsWith('multipart/')) {
+    const b = (hdr['content-type'].match(/boundary="?([^";]+)"?/i) || [])[1];
+    if (!b) return {plain: '', html: ''};
+    const res = {plain: '', html: ''};
+    body.split('--' + b).slice(1).forEach(p => {
+      if (p.startsWith('--')) return;
+      const r = bestText(p.replace(/^\r?\n/, ''));
+      if (!res.plain && r.plain) res.plain = r.plain;
+      if (!res.html && r.html) res.html = r.html;
+    });
+    return res;
+  }
+  if (ct.startsWith('text/plain')) return {plain: decodeBody(body, hdr), html: ''};
+  if (ct.startsWith('text/html')) return {plain: '', html: decodeBody(body, hdr)};
+  return {plain: '', html: ''};
+}
+function parseEmail(raw) {
+  const {hdr} = splitHead(raw);
+  const t = bestText(raw);
+  const text = (t.plain && t.plain.trim().length > 40 ? t.plain : htmlToText(t.html || t.plain || '')).trim();
+  const fromHdr = decodeWords(hdr.from || '');
+  const addr = ((fromHdr.match(/<([^>]+)>/) || [])[1] || fromHdr).trim().toLowerCase();
+  return {subject: decodeWords(hdr.subject || ''), from: addr, fromName: fromHdr, date: hdr.date || '', text};
+}
+function senderMatches(addr, rule) {
+  rule = String(rule || '').trim().toLowerCase();
+  if (!rule || !addr) return false;
+  if (rule.includes('@') && !rule.startsWith('@')) return addr === rule;
+  const dom = rule.replace(/^@/, '');
+  return addr.endsWith('@' + dom) || addr.endsWith('.' + dom);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Status emails: read, match to a group, let Claude propose statuses,
+   store in the Status inbox, apply automatically only when allowed and clear.
+   ══════════════════════════════════════════════════════════════════════════ */
+async function handleStatusEmail(message, env) {
+  const raw = await new Response(message.raw).text();
+  const mail = parseEmail(raw.length > 3e6 ? raw.slice(0, 3e6) : raw);
+  if (!mail.from) mail.from = String(message.from || '').toLowerCase();
+  const token = await cronToken(env);
+  if (!token) { console.log('[email] no cron token'); return; }
+  const now = new Date().toISOString();
+
+  const zones = (await fsListAll(env, 'zones', token)).filter(z => !z._deleted);
+  const matched = zones.filter(z => senderMatches(mail.from, z.statusEmailFrom));
+  const groups = [...new Set(matched.map(z => z.group || z.name))];
+  const doc = {
+    from: mail.from, fromName: mail.fromName, subject: mail.subject, emailDate: mail.date,
+    receivedAt: now, text: mail.text.slice(0, 20000), group: groups.join(', '),
+    summary: '', proposals: [], state: 'pending'
+  };
+
+  if (!matched.length) {
+    doc.summary = 'From a sender that is not linked to any group. If this eruv sends weekly status emails, add this sender to its group in Admin → Groups & status.';
+  } else {
+    const list = matched.map(z => `${z.id} | ${z.name}${z.group ? ' (group: ' + z.group + ')' : ''}`).join('\n');
+    const prompt = `You read weekly eruv status emails for MyEiruv. Decide, for each eruv listed below, whether this email says it is UP (kosher, may carry) or DOWN (not kosher, may not carry) for this coming Shabbos.
+
+Rules:
+- "up" only if the email clearly says that eruv/section (or the whole eruv system it belongs to) is up/kosher for this Shabbos.
+- "down" if the email clearly says it is down, not kosher, or must not be relied on.
+- If the email gives one status for the whole eruv and lists no exceptions, apply it to every listed section.
+- If a section is named as an exception, give it its own status.
+- If the email does not cover a section, or is unclear, or is about something else (fundraising, events), use "unclear". Never guess.
+- Put any condition or exception for that section in "note" (short).
+
+Eruvin (id | name):
+${list}
+
+Email subject: ${mail.subject}
+Email from: ${mail.fromName}
+Email date: ${mail.date}
+Email text:
+"""
+${mail.text.slice(0, 12000)}
+"""
+
+Reply with JSON only, no other text:
+{"is_status_email": true|false, "summary": "one or two plain sentences", "items": [{"zone_id": "...", "status": "up|down|unclear", "note": ""}]}`;
+    let ai = null;
+    try {
+      const r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'x-api-key': env.ANTHROPIC_KEY, 'anthropic-version': '2023-06-01'},
+        body: JSON.stringify({model: 'claude-sonnet-4-6', max_tokens: 2000, messages: [{role: 'user', content: prompt}]})
+      });
+      const d = await r.json();
+      const txt = (d.content || []).map(c => c.text || '').join('');
+      ai = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+    } catch (e) { console.log('[email] AI read failed:', e && e.message); }
+
+    if (!ai) {
+      doc.summary = 'Could not read this email automatically. Open it below and set the status by hand.';
+      doc.proposals = matched.map(z => ({zoneId: z.id, zoneName: z.name, status: 'unclear', note: ''}));
+    } else {
+      const byId = Object.fromEntries(matched.map(z => [z.id, z]));
+      const items = (ai.items || []).filter(it => byId[it.zone_id]);
+      doc.summary = String(ai.summary || '').slice(0, 600);
+      doc.proposals = matched.map(z => {
+        const it = items.find(x => x.zone_id === z.id) || {};
+        const st = ['up', 'down'].includes(it.status) ? it.status : 'unclear';
+        return {zoneId: z.id, zoneName: z.name, status: st, note: String(it.note || '').slice(0, 200)};
+      });
+      if (ai.is_status_email === false) doc.state = 'ignored';
+      const clear = doc.proposals.length && doc.proposals.every(p => p.status !== 'unclear');
+      const auto = matched.every(z => z.statusEmailAuto === true);
+      if (doc.state === 'pending' && clear && auto) {
+        let ok = 0;
+        for (const p of doc.proposals) {
+          if (await fsPatch(env, 'zones/' + p.zoneId, {
+            status: p.status, note: p.note, statusAt: now, statusSource: 'email',
+            checkedBy: 'Email from ' + (mail.from.split('@')[1] || mail.from)
+          }, token)) ok++;
+        }
+        doc.state = ok === doc.proposals.length ? 'auto' : 'pending';
+        if (doc.state === 'pending') doc.summary += ' (Automatic update failed for some eiruvin; please apply by hand.)';
+      }
+    }
+  }
+
+  await fsCreate(env, 'statusInbox', doc, token);
+
+  if (doc.state === 'pending' && env.BREVO_KEY) {
+    const lines = doc.proposals.map(p => `<li>${esc(p.zoneName)}: <b>${p.status === 'unclear' ? 'unclear' : p.status.toUpperCase()}</b>${p.note ? ' — ' + esc(p.note) : ''}</li>`).join('');
+    await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'api-key': env.BREVO_KEY},
+      body: JSON.stringify({
+        sender: {name: 'MyEiruv', email: 'noreply@myeiruv.org'},
+        to: [{email: env.ADMIN_EMAIL || 'myeiruv@gmail.com'}],
+        subject: `Status email waiting: ${doc.subject || doc.from}`.slice(0, 150),
+        htmlContent: `<div style="font-family:Arial,sans-serif;max-width:560px"><p><b>${esc(doc.fromName || doc.from)}</b> sent a status email${doc.group ? ' for <b>' + esc(doc.group) + '</b>' : ''}.</p><p>${esc(doc.summary)}</p>${lines ? '<ul>' + lines + '</ul>' : ''}<p><a href="https://myeiruv.org">Open MyEiruv → Admin → Status inbox</a> to apply or reject it.</p></div>`
+      })
+    });
+  }
+}
+function esc(s) { return String(s || '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }

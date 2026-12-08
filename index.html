@@ -759,6 +759,7 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
     <button class="anav on" onclick="aN(this,'overview')">Overview</button>
     <button class="anav" onclick="aN(this,'eruvin')">Eiruvin</button>
     <button class="anav" onclick="aN(this,'groups')">Groups &amp; status</button>
+    <button class="anav" onclick="aN(this,'inbox')">📥 Status inbox</button>
     <button class="anav" onclick="aN(this,'users')">Users</button>
     <button class="anav" onclick="aN(this,'contractors')">Contractors</button>
     <button class="anav" onclick="aN(this,'shuls')">Shuls</button>
@@ -1078,8 +1079,8 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
           <div class="fg"><label class="lbl">Public Note <span style="font-size:.68rem;color:var(--muted)">(shown on map)</span></label><input class="fi" id="zoneNote" placeholder="e.g. Check with your rav before Shabbos"></div>
           <div class="fg"><label class="lbl">Weekly status</label>
             <select class="fi" id="zoneMode">
-              <option value="tracked">Tracked on MyEiruv: someone sets Up/Down each week</option>
-              <option value="external">Not tracked here: show where to check</option>
+              <option value="external">Not tracked: show “Check with the eiruv” unless confirmed this week</option>
+              <option value="tracked">Tracked: someone confirms Up/Down every week</option>
             </select>
             <div style="font-size:.68rem;color:var(--muted);margin-top:4px">An Up that isn’t re-confirmed within 7 days shows as “Not confirmed this week”.</div></div>
           <div class="fg"><label class="lbl">Status website <span style="font-size:.68rem;color:var(--muted)">(where people can check this week’s status)</span></label><input class="fi" id="zoneStatusUrl" placeholder="e.g. eiruvofmonsey.org/status"></div>
@@ -1182,14 +1183,16 @@ const SCOL={up:'#22a865',review:'#e08020',down:'#d94040',stale:'#8a94a6',ext:'#5
    'down'   down (always shown, however old) */
 var STATUS_FRESH_DAYS=7;
 function stOf(z){
-  if(!z)return 'review';
+  if(!z)return 'ext';
   if(z.status==='down')return 'down';
-  if(z.statusMode==='external')return 'ext';
-  if(z.status==='up'){
-    var t=z.statusAt?Date.parse(z.statusAt):NaN;
-    return (!isNaN(t)&&Date.now()-t<=STATUS_FRESH_DAYS*864e5)?'up':'stale';
+  var t=z.statusAt?Date.parse(z.statusAt):NaN;
+  var fresh=!isNaN(t)&&Date.now()-t<=STATUS_FRESH_DAYS*864e5;
+  if(z.status==='up'&&fresh)return 'up';            // confirmed this week, by anyone (admin, contractor, email)
+  if(z.statusMode==='tracked'){                     // someone is meant to confirm it weekly
+    if(z.status==='review')return 'review';
+    return 'stale';
   }
-  return 'review';
+  return 'ext';                                     // default: we don't know this week, check with the eiruv
 }
 var ST_LBL={up:'Up & Kosher',review:'Under Review',down:'Down',stale:'Not confirmed this week',ext:'Check with the eiruv'};
 var ST_SHORT={up:'Up',review:'Under Review',down:'Down',stale:'Not confirmed',ext:'Check status'};
@@ -1249,7 +1252,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1201.0530]');
+console.log('[MyEiruv build v1208.0531]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -3551,6 +3554,69 @@ function _renderContractors(body){
   html+=active.length?active.map(function(c){return ctCard(c,false);}).join(''):'<div style="font-size:.8rem;color:var(--muted);">No active contractors.</div>';
   body.innerHTML=html;
 }
+/* ── Status inbox: weekly status emails sent to status@myeiruv.org ── */
+var _inbox=[];
+function renderInboxAdmin(body){
+  body.innerHTML='<div class="list-empty">Loading status emails…</div>';
+  if(!window._db||!window._db.loadInbox){body.innerHTML='<div class="list-empty">Not connected.</div>';return;}
+  window._db.loadInbox().then(function(list){
+    if(!list){body.innerHTML='<div class="list-empty">Could not load the inbox (check database rules).</div>';return;}
+    _inbox=list.sort(function(a,b){return String(b.receivedAt||'').localeCompare(String(a.receivedAt||''));}).slice(0,60);
+    var pend=_inbox.filter(function(m){return m.state==='pending';}).length;
+    var html='<div style="font-size:.78rem;color:var(--muted);line-height:1.5;margin-bottom:10px">Emails sent to <b>status@myeiruv.org</b>. '
+      +'The site reads each one and suggests a status per eiruv. Check it, change anything that’s wrong, then apply. '
+      +(pend?'<b>'+pend+' waiting.</b>':'Nothing waiting.')+'</div>';
+    if(!_inbox.length)html+='<div class="list-empty">No status emails yet. Once Email Routing is set up, subscribe status@myeiruv.org to the eiruvin’s weekly emails.</div>';
+    _inbox.forEach(function(m,mi){
+      var stCol={pending:'#955010',applied:'#1a7040',auto:'#1a7040',rejected:'#888',ignored:'#888'}[m.state]||'#555';
+      var stLbl={pending:'Waiting for you',applied:'Applied',auto:'Applied automatically',rejected:'Rejected',ignored:'Not a status email'}[m.state]||m.state;
+      var props=m.proposals||[];
+      html+='<div class="acard" style="margin-bottom:10px">'
+        +'<div style="display:flex;justify-content:space-between;gap:8px"><div style="min-width:0"><div class="acard-nm" style="overflow:hidden;text-overflow:ellipsis">'+_stEsc(m.subject||'(no subject)')+'</div>'
+        +'<div class="acard-mt">'+_stEsc(m.from||'')+' · '+_stEsc(m.receivedAt?new Date(m.receivedAt).toLocaleString():'')+(m.group?' · '+_stEsc(m.group):' · <b>unknown sender</b>')+'</div></div>'
+        +'<span style="font-size:.7rem;font-weight:700;color:'+stCol+';white-space:nowrap">'+stLbl+'</span></div>'
+        +(m.summary?'<div style="font-size:.8rem;margin:8px 0;line-height:1.45">'+_stEsc(m.summary)+'</div>':'')
+        +(props.length?'<div style="border:1px solid var(--border);border-radius:8px;padding:4px 8px;margin:6px 0">'+props.map(function(pp,pi){
+            return '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:.78rem;padding:3px 0;border-bottom:1px solid var(--border)">'
+              +'<span style="min-width:0">'+_stEsc(pp.zoneName||pp.zoneId)+(pp.note?' <span style="color:var(--muted)">— '+_stEsc(pp.note)+'</span>':'')+'</span>'
+              +(m.state==='pending'?'<select class="fi" style="width:auto;padding:3px 6px;font-size:.74rem" id="ib-'+mi+'-'+pi+'">'
+                +['up','down','unclear'].map(function(s){return '<option value="'+s+'"'+(pp.status===s?' selected':'')+'>'+({up:'Up',down:'Down',unclear:'Leave as is'}[s])+'</option>';}).join('')+'</select>'
+                :'<span class="badge '+({up:'b-up',down:'b-dn'}[pp.status]||'b-st')+'">'+({up:'Up',down:'Down'}[pp.status]||'unchanged')+'</span>')
+              +'</div>';}).join('')+'</div>':'')
+        +(m.state==='pending'?'<div style="display:flex;gap:6px;margin-top:6px">'
+          +(props.length?'<button class="btn btn-navy" style="flex:1" data-i="'+mi+'" onclick="inboxApply(+this.dataset.i)">Apply</button>':'')
+          +'<button class="ct-act" style="background:#f2f2f2;color:#555" data-i="'+mi+'" onclick="inboxSetState(+this.dataset.i,\'rejected\')">Reject</button></div>':'')
+        +'<details style="margin-top:6px"><summary style="cursor:pointer;font-size:.74rem;color:var(--muted)">Original email</summary>'
+        +'<div style="white-space:pre-wrap;font-size:.74rem;max-height:240px;overflow:auto;background:#fafafa;border-radius:6px;padding:8px;margin-top:4px">'+_stEsc(m.text||'')+'</div></details>'
+        +'</div>';
+    });
+    body.innerHTML=html;
+  });
+}
+function inboxSetState(i,state){
+  var m=_inbox[i];if(!m)return;
+  window._db.updateInbox(m.id,{state:state,handledBy:(S.user&&S.user.name)||'Admin',handledAt:new Date().toISOString()}).then(function(){renderAdmin('inbox');});
+}
+function inboxApply(i){
+  var m=_inbox[i];if(!m)return;
+  var when=m.receivedAt||new Date().toISOString(),by='Email from '+((m.from||'').split('@')[1]||m.from||'eruv');
+  var props=(m.proposals||[]).map(function(pp,pi){var el=document.getElementById('ib-'+i+'-'+pi);return Object.assign({},pp,{status:el?el.value:pp.status});});
+  var todo=props.filter(function(pp){return pp.status==='up'||pp.status==='down';});
+  if(!todo.length){inboxSetState(i,'rejected');return;}
+  Promise.all(todo.map(function(pp){
+    var z=S.eruvin.find(function(x){return x.id===pp.zoneId;});if(!z)return true;
+    var changed=z.status!==pp.status;
+    var hist=(z.statusHistory||[]).slice();hist.unshift({status:pp.status,note:pp.note||'',by:by,timestamp:when});if(hist.length>50)hist=hist.slice(0,50);
+    return _gPatch(z,{status:pp.status,note:pp.note||'',statusAt:when,checkedBy:by,statusSource:'email',statusHistory:hist}).then(function(ok){
+      if(changed&&ok!==false){try{sendEruvEmailAlerts(z,pp.status,pp.note||'');}catch(_){}}return ok;});
+  })).then(function(r){
+    var bad=r.filter(function(x){return x===false;}).length;
+    window._db.updateInbox(m.id,{state:'applied',proposals:props,handledBy:(S.user&&S.user.name)||'Admin',handledAt:new Date().toISOString()});
+    toast(bad?bad+' did not save':'Applied to '+todo.length+' eiruvin',bad?'err':'ok');
+    refreshStatusViews();renderAdmin('inbox');
+  });
+}
+
 /* ── Groups: eiruvin under one supervision, managed together ── */
 function _fillGroupList(){
   var dl=document.getElementById('zoneGroupList');if(!dl)return;
@@ -3569,16 +3635,19 @@ function renderGroupsAdmin(body){
     return ['up','stale','ext','review','down'].filter(function(s){return c[s];}).map(function(s){return '<span class="badge '+ST_BADGE[s]+'" style="margin-right:4px">'+c[s]+' '+ST_SHORT[s]+'</span>';}).join('');};
   var html='<div style="font-size:.78rem;color:var(--muted);line-height:1.5;margin-bottom:12px">'
     +'Put eiruvin that are under one supervision in a group, then set their status, website and hotline once for all of them. '
-    +'<b>Not tracked</b> eiruvin show where to check instead of a status. An <b>Up</b> expires after '+STATUS_FRESH_DAYS+' days unless re-confirmed.</div>';
+    +'Unless an eiruv is confirmed this week (by you, its contractor, or its status email), it shows <b>Check with the eiruv</b> with its website and hotline. An <b>Up</b> lasts '+STATUS_FRESH_DAYS+' days. '
+    +'<b>Status emails:</b> subscribe <b>status@myeiruv.org</b> to an eiruv\u2019s weekly emails and enter the sender here. Emails arrive in <b>Status inbox</b>; tick \u201capply automatically\u201d once you trust them.</div>';
   list.forEach(function(g,gi){
     var zs=_groupZones(g),z0=zs[0]||{};
-    var mode=zs.every(function(z){return z.statusMode==='external';})?'external':zs.some(function(z){return z.statusMode==='external';})?'mixed':'tracked';
+    var mode=zs.every(function(z){return z.statusMode==='tracked';})?'tracked':zs.some(function(z){return z.statusMode==='tracked';})?'mixed':'external';
     html+='<div class="acard" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px">'
       +'<div><div class="acard-nm">'+_stEsc(g)+'</div><div class="acard-mt">'+zs.length+' eiruvin</div></div><div>'+cnt(zs)+'</div></div>'
       +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">'
-      +'<select class="fi" id="gmode-'+gi+'"><option value="tracked"'+(mode==='tracked'?' selected':'')+'>Tracked on MyEiruv</option><option value="external"'+(mode==='external'?' selected':'')+'>Not tracked: show where to check</option>'+(mode==='mixed'?'<option value="" selected>(mixed)</option>':'')+'</select>'
+      +'<select class="fi" id="gmode-'+gi+'"><option value="external"'+(mode==='external'?' selected':'')+'>Not tracked: “Check with the eiruv”</option><option value="tracked"'+(mode==='tracked'?' selected':'')+'>Tracked weekly</option>'+(mode==='mixed'?'<option value="" selected>(mixed)</option>':'')+'</select>'
       +'<input class="fi" id="ghot-'+gi+'" placeholder="Status hotline" value="'+_stEsc(z0.hotline||'')+'">'
       +'<input class="fi" id="gurl-'+gi+'" placeholder="Status website" style="grid-column:1/3" value="'+_stEsc(z0.statusUrl||'')+'">'
+      +'<input class="fi" id="gmail-'+gi+'" placeholder="Status emails come from (address or @domain)" value="'+_stEsc(z0.statusEmailFrom||'')+'">'
+      +'<label style="display:flex;align-items:center;gap:6px;font-size:.74rem;color:var(--muted)"><input type="checkbox" id="gauto-'+gi+'"'+(z0.statusEmailAuto?' checked':'')+'> Apply clear emails automatically</label>'
       +'</div>'
       +'<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">'
       +'<button class="btn btn-navy" style="flex:1" data-g="'+_stEsc(g)+'" data-i="'+gi+'" onclick="groupSaveSettings(this.dataset.g,this.dataset.i)">Save settings</button>'
@@ -3621,7 +3690,8 @@ function groupAssign(ids,g){
 }
 function groupSaveSettings(g,i){
   var mode=document.getElementById('gmode-'+i).value,url=document.getElementById('gurl-'+i).value.trim(),hot=document.getElementById('ghot-'+i).value.trim();
-  var zs=_groupZones(g),f={statusUrl:url,hotline:hot};
+  var em=(document.getElementById('gmail-'+i).value||'').trim().toLowerCase(),auto=document.getElementById('gauto-'+i).checked;
+  var zs=_groupZones(g),f={statusUrl:url,hotline:hot,statusEmailFrom:em,statusEmailAuto:!!(auto&&em)};
   if(mode)f.statusMode=mode;
   Promise.all(zs.map(function(z){return _gPatch(z,Object.assign({},f));})).then(function(r){
     var bad=r.filter(function(x){return x===false;}).length;
@@ -3651,6 +3721,7 @@ function groupSetStatus(g,status){
 function renderAdmin(sec){
   var body=document.getElementById('admBody');
   if(sec==='groups'){renderGroupsAdmin(body);return;}
+  if(sec==='inbox'){renderInboxAdmin(body);return;}
   var users=window._fsUsers||[];
   var conts=window._fsContractors||[];
   if(sec==='overview'){
@@ -4382,7 +4453,7 @@ function openDraw(mode,editId){
   document.getElementById('drawOverlay').classList.add('on');
   document.getElementById('drawModeBadge').textContent=mode==='edit'?'Edit':'Draw';
   ['zoneName','zoneCity','zoneNote','zoneDonate','zoneEmbed','zoneStatusUrl','zoneHotline','zoneGroup'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
-  if(document.getElementById('zoneMode'))document.getElementById('zoneMode').value='tracked';
+  if(document.getElementById('zoneMode'))document.getElementById('zoneMode').value='external';
   _fillGroupList();
   document.getElementById('zoneStatus').value='up';
   setStatus('up',true);
@@ -5392,7 +5463,7 @@ function loadForEdit(editId){
   document.getElementById('zoneName').value=e.name;document.getElementById('zoneCity').value=e.city;
   if(document.getElementById('zoneEmbedUrl'))document.getElementById('zoneEmbedUrl').value=e.embedUrl||'';
   document.getElementById('zoneStatus').value=e.status;document.getElementById('zoneNote').value=e.note||'';
-  if(document.getElementById('zoneMode'))document.getElementById('zoneMode').value=e.statusMode==='external'?'external':'tracked';
+  if(document.getElementById('zoneMode'))document.getElementById('zoneMode').value=e.statusMode==='tracked'?'tracked':'external';
   if(document.getElementById('zoneStatusUrl'))document.getElementById('zoneStatusUrl').value=e.statusUrl||'';
   if(document.getElementById('zoneHotline'))document.getElementById('zoneHotline').value=e.hotline||'';
   if(document.getElementById('zoneGroup'))document.getElementById('zoneGroup').value=e.group||'';
@@ -5752,7 +5823,7 @@ function saveZone(){
   var name=document.getElementById('zoneName').value.trim(),city=document.getElementById('zoneCity').value.trim(),status=document.getElementById('zoneStatus').value,note=document.getElementById('zoneNote').value.trim(),donateUrl=document.getElementById('zoneDonate').value.trim(),rov=(document.getElementById('zoneRov')&&document.getElementById('zoneRov').value.trim())||'',boundaryNotes=(document.getElementById('zoneBoundaryNotes')&&document.getElementById('zoneBoundaryNotes').value.trim())||'',embedUrl=(document.getElementById('zoneEmbed')&&document.getElementById('zoneEmbed').value.trim())||'';
   if(!name||!city){toast('Enter zone name and city','err');return;}
   var _v=function(id){var el=document.getElementById(id);return el?el.value.trim():'';};
-  var stExtra={statusMode:_v('zoneMode')==='external'?'external':'tracked',statusUrl:_v('zoneStatusUrl'),hotline:_v('zoneHotline'),group:_v('zoneGroup')};
+  var stExtra={statusMode:_v('zoneMode')==='tracked'?'tracked':'external',statusUrl:_v('zoneStatusUrl'),hotline:_v('zoneHotline'),group:_v('zoneGroup')};
   var _prev=S.editTargetId&&S.eruvin.find(function(x){return x.id===S.editTargetId;});
   if(!_prev||_prev.status!==status){stExtra.statusAt=new Date().toISOString();}
   var feats=Draw.getAll().features,main=feats.find(function(f){return f.properties.isExcl!=='1';});
@@ -6133,6 +6204,14 @@ window._db = {
       return false;
     }
   },
+  async loadInbox() {
+    try { const s=await getDocs(collection(db,"statusInbox")); return s.docs.map(d=>({...d.data(),id:d.id})); }
+    catch(e) { console.error("loadInbox:",e); return null; }
+  },
+  async updateInbox(id, fields) {
+    try { await updateDoc(doc(db,"statusInbox",id), fields); return true; }
+    catch(e) { console.error("updateInbox:",e); return false; }
+  },
   async patchZone(id, fields) {
     try { await updateDoc(doc(db,"zones",id), fields); return true; }
     catch(e) { console.error("patchZone:",e); return false; }
@@ -6330,7 +6409,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1201.0530</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1208.0531</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
