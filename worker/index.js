@@ -672,6 +672,23 @@ async function handleStatusEmail(message, env) {
   await processStatusMail(env, mail, zones, token);
 }
 
+// Free reader (no AI): looks for plain "eruv is up / down" wording.
+// Only gives a whole-group answer; anything mixed or unclear stays "unclear".
+function keywordRead(mail, matched) {
+  const t = (' ' + (mail.subject || '') + ' . ' + (mail.text || '').slice(0, 8000) + ' ')
+    .toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ');
+  const E = '(?:eiruv|eruv|eruvin|eiruvin|עירוב)';
+  const down = new RegExp(E + "[^.!\n]{0,40}\\b(?:is |are )?(?:down|not up|not kosher|pasul|possul|not in order|not to be relied|cannot be (?:used|relied))|(?:do not|don't|may not|cannot) carry|\\bno eiruv\\b|\\bno eruv\\b|עירוב (?:פסול|אינו כשר)").test(t);
+  const up = new RegExp(E + "[^.!\n]{0,40}\\b(?:is |are )?(?:up|kosher|in order|operational|good)\\b|עירוב כשר").test(t);
+  const except = /\b(?:except|excluding|other than|with the exception|but not|is down in|section[s]? \d+[^.]{0,30}down)\b/.test(t);
+  let st = 'unclear', summary;
+  if (up && !down && !except) { st = 'up'; summary = 'Reads as UP for the whole eruv (simple word check, no AI). Please confirm.'; }
+  else if (down && !up) { st = 'down'; summary = 'Reads as DOWN (simple word check, no AI). Please confirm and check which sections.'; }
+  else summary = 'Mixed or unclear wording (simple word check, no AI). Open the text below and set by hand.';
+  return {keyword: true, is_status_email: true, summary,
+    items: matched.map(z => ({zone_id: z.id, status: st, note: ''}))};
+}
+
 async function processStatusMail(env, mail, zones, token, only) {
   const now = new Date().toISOString();
   const matched = only || zones.filter(z => senderMatches(mail.from, z.statusEmailFrom));
@@ -712,7 +729,7 @@ ${mail.text.slice(0, 12000)}
 Reply with JSON only, no other text:
 {"is_status_email": true|false, "summary": "one or two plain sentences", "items": [{"zone_id": "...", "status": "up|down|unclear", "note": ""}]}`;
     let ai = null;
-    try {
+    if (env.ANTHROPIC_KEY) try {
       const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {'Content-Type': 'application/json', 'x-api-key': env.ANTHROPIC_KEY, 'anthropic-version': '2023-06-01'},
@@ -720,8 +737,10 @@ Reply with JSON only, no other text:
       });
       const d = await r.json();
       const txt = (d.content || []).map(c => c.text || '').join('');
+      if (d.error) throw new Error(d.error.message || d.error.type);
       ai = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
     } catch (e) { console.log('[email] AI read failed:', e && e.message); }
+    if (!ai) ai = keywordRead(mail, matched);   // free reader, never auto-applied
 
     if (!ai) {
       doc.summary = 'Could not read this email automatically. Open it below and set the status by hand.';
@@ -737,7 +756,7 @@ Reply with JSON only, no other text:
       });
       if (ai.is_status_email === false) doc.state = 'ignored';
       const clear = doc.proposals.length && doc.proposals.every(p => p.status !== 'unclear');
-      const auto = matched.every(z => z.statusEmailAuto === true);
+      const auto = !ai.keyword && matched.every(z => z.statusEmailAuto === true);
       if (mail.dryRun) return doc;
       if (doc.state === 'pending' && clear && auto) {
         let ok = 0;
