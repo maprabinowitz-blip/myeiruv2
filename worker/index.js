@@ -199,13 +199,13 @@ export default {
       ctx.waitUntil(pollZoho(env, false).catch(e => console.log('[zoho] poll failed:', e && e.message)));
       return;
     }
-    if (event.cron === FRIDAY_CHECK_CRON) {
-      ctx.waitUntil(fridayCrossCheck(env, false).catch(e => console.log('[friday-check] failed:', e && e.message)));
-      return;
-    }
     if (event.cron === BOUNDARY_WATCH_CRON) {
       ctx.waitUntil(runBoundaryWatch(env));
     } else {
+      // Free plan allows 5 schedules, so the ChatGPT double-check rides on the Friday-alerts schedule.
+      const h = new Date(event.scheduledTime || Date.now()).getUTCHours();
+      if (FRIDAY_CHECK_HOURS.includes(h))
+        ctx.waitUntil(fridayCrossCheck(env, false).catch(e => console.log('[friday-check] failed:', e && e.message)));
       ctx.waitUntil(runFridayAlerts(event, env, ctx));
     }
   }
@@ -498,7 +498,7 @@ const STATUS_FRESH_DAYS = 7;
    rereads each group's newest status page / email and compares with the map.
    It never changes the map; it only flags disagreements for the admin.
    ══════════════════════════════════════════════════════════════════════════ */
-const FRIDAY_CHECK_CRON = '5 13,17 * * FRI';   // must match wrangler.toml (8:05am + 12:05pm ET in winter)
+const FRIDAY_CHECK_HOURS = [13, 16];   // UTC hours of the Friday-alerts schedule: 8am + 11am ET (winter)
 async function openaiRead(env, zones, text, label) {
   const list = zones.map(z => `${z.id} | ${z.name}`).join('\n');
   const prompt = `You double-check eruv status for MyEiruv. Today is ${new Date().toUTCString()}.

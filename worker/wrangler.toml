@@ -9,9 +9,8 @@ binding = "AI"
 # Cloudflare counts weekdays 1 = Sunday ... 7 = Saturday, so use day names to avoid mistakes.
 [triggers]
 crons = [
-  "0 11,12,13,14,15,16 * * FRI",   # Friday status alerts: 6-11am ET (winter)
+  "0 11,12,13,14,15,16 * * FRI",   # Friday status alerts: 6-11am ET (winter); 13 + 16 UTC also run the ChatGPT double-check
   "0 22 * * THU",                  # Boundary watch: Thursday 5-6pm ET (see BOUNDARY_WATCH_CRON)
   "*/15 * * * THU,FRI",            # Zoho status emails: every 15 min Thursday + Friday
-  "30 14 * * SUN,MON,TUE,WED,SAT", # Zoho status emails: once a day otherwise (9:30am ET)
-  "5 13,17 * * FRI"                # Friday ChatGPT double-check: 8:05am + 12:05pm ET (winter)
+  "30 14 * * SUN,MON,TUE,WED,SAT"  # Zoho status emails: once a day otherwise (9:30am ET)
 ]
