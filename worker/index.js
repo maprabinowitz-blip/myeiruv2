@@ -740,7 +740,22 @@ Reply with JSON only, no other text:
       if (d.error) throw new Error(d.error.message || d.error.type);
       ai = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
     } catch (e) { console.log('[email] AI read failed:', e && e.message); }
-    if (!ai) ai = keywordRead(mail, matched);   // free reader, never auto-applied
+    if (!ai && env.AI) try {   // Cloudflare Workers AI: free daily allowance
+      const r = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+        messages: [{role: 'user', content: prompt}], max_tokens: 1500, temperature: 0
+      });
+      const txt = typeof r.response === 'string' ? r.response : JSON.stringify(r.response || '');
+      ai = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+      ai.free = true;
+    } catch (e) { console.log('[email] Workers AI read failed:', e && e.message); }
+    const kw = keywordRead(mail, matched);
+    if (ai && ai.free) {
+      // The free model may only auto-apply when the plain word check reaches the same answer.
+      const kwSt = kw.items[0] && kw.items[0].status;
+      ai.agrees = kwSt !== 'unclear' && (ai.items || []).length >= matched.length &&
+        (ai.items || []).every(it => it.status === kwSt);
+    }
+    if (!ai) ai = kw;   // word check only: never auto-applied
 
     if (!ai) {
       doc.summary = 'Could not read this email automatically. Open it below and set the status by hand.';
@@ -756,7 +771,7 @@ Reply with JSON only, no other text:
       });
       if (ai.is_status_email === false) doc.state = 'ignored';
       const clear = doc.proposals.length && doc.proposals.every(p => p.status !== 'unclear');
-      const auto = !ai.keyword && matched.every(z => z.statusEmailAuto === true);
+      const auto = !ai.keyword && (!ai.free || ai.agrees) && matched.every(z => z.statusEmailAuto === true);
       if (mail.dryRun) return doc;
       if (doc.state === 'pending' && clear && auto) {
         let ok = 0;

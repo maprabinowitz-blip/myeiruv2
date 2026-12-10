@@ -2,6 +2,10 @@ name = "myeiruv-api"
 main = "index.js"
 compatibility_date = "2024-01-01"
 
+# Cloudflare Workers AI (free daily allowance) reads status emails/pages.
+[ai]
+binding = "AI"
+
 # Cloudflare counts weekdays 1 = Sunday ... 7 = Saturday, so use day names to avoid mistakes.
 [triggers]
 crons = [
