@@ -12,5 +12,6 @@ crons = [
   "0 11,12,13,14,15,16 * * FRI",   # Friday status alerts: 6-11am ET (winter)
   "0 22 * * THU",                  # Boundary watch: Thursday 5-6pm ET (see BOUNDARY_WATCH_CRON)
   "*/15 * * * THU,FRI",            # Zoho status emails: every 15 min Thursday + Friday
-  "30 14 * * SUN,MON,TUE,WED,SAT"  # Zoho status emails: once a day otherwise (9:30am ET)
+  "30 14 * * SUN,MON,TUE,WED,SAT", # Zoho status emails: once a day otherwise (9:30am ET)
+  "5 13,17 * * FRI"                # Friday ChatGPT double-check: 8:05am + 12:05pm ET (winter)
 ]

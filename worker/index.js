@@ -19,12 +19,13 @@ export default {
     let body; try{body=await req.json();}catch{return json({error:'bad json'},400,allow);}
     const action = req.headers.get('X-Action')||'anthropic';
 
-    if (action === 'zoho-connect' || action === 'zoho-poll' || action === 'status-poll' || action === 'web-test') {
+    if (action === 'zoho-connect' || action === 'zoho-poll' || action === 'status-poll' || action === 'web-test' || action === 'friday-check') {
       const who = await verifyAdmin(env, body.idToken);
       if (!who) return json({error: 'Sign in as an admin first.'}, 403, allow);
       try {
         let r;
         if (action === 'zoho-connect') r = await zohoConnect(env, String(body.code || '').trim(), who);
+        else if (action === 'friday-check') r = await fridayCrossCheck(env, true);
         else if (action === 'web-test') r = await webTest(env, String(body.url || '').trim(), String(body.group || ''));
         else if (action === 'status-poll') {
           const w = await pollWebsites(env);
@@ -196,6 +197,10 @@ export default {
     if (event.cron === ZOHO_CRON_FAST || event.cron === ZOHO_CRON_DAILY) {
       ctx.waitUntil(pollWebsites(env).catch(e => console.log('[web] poll failed:', e && e.message)));
       ctx.waitUntil(pollZoho(env, false).catch(e => console.log('[zoho] poll failed:', e && e.message)));
+      return;
+    }
+    if (event.cron === FRIDAY_CHECK_CRON) {
+      ctx.waitUntil(fridayCrossCheck(env, false).catch(e => console.log('[friday-check] failed:', e && e.message)));
       return;
     }
     if (event.cron === BOUNDARY_WATCH_CRON) {
@@ -487,6 +492,118 @@ async function runBoundaryWatch(env) {
    Shared: the status to SHOW (must match stOf() in index.html)
    ══════════════════════════════════════════════════════════════════════════ */
 const STATUS_FRESH_DAYS = 7;
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Friday second check (ChatGPT via OPENAI_KEY). Twice on Friday morning it
+   rereads each group's newest status page / email and compares with the map.
+   It never changes the map; it only flags disagreements for the admin.
+   ══════════════════════════════════════════════════════════════════════════ */
+const FRIDAY_CHECK_CRON = '5 13,17 * * FRI';   // must match wrangler.toml (8:05am + 12:05pm ET in winter)
+async function openaiRead(env, zones, text, label) {
+  const list = zones.map(z => `${z.id} | ${z.name}`).join('\n');
+  const prompt = `You double-check eruv status for MyEiruv. Today is ${new Date().toUTCString()}.
+For each eruv below, say whether the message says it is UP (kosher, may carry) or DOWN (not kosher / do not carry) for THIS coming Shabbos.
+- If the message gives one status for the whole eruv with no exceptions, apply it to every section.
+- A section named as an exception gets its own status.
+- If the message is for a past week, unrelated, or unclear for a section: "unclear". Never guess.
+Eruvin (id | name):
+${list}
+
+Source: ${label}
+Message:
+<<<
+${String(text).slice(0, 12000)}
+>>>
+Reply with JSON only: {"summary":"one sentence","items":[{"zone_id":"...","status":"up|down|unclear","note":""}]}`;
+  const r = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST', headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + env.OPENAI_KEY},
+    body: JSON.stringify({model: env.OPENAI_MODEL || 'gpt-4.1-mini', temperature: 0, response_format: {type: 'json_object'},
+      messages: [{role: 'user', content: prompt}]})
+  });
+  const d = await r.json();
+  if (!r.ok || d.error) throw new Error('ChatGPT: ' + ((d.error && d.error.message) || r.status));
+  return JSON.parse(d.choices[0].message.content);
+}
+async function fridayCrossCheck(env, manual) {
+  if (!env.OPENAI_KEY) return {ok: false, error: 'OPENAI_KEY is not set in the worker.'};
+  const token = await cronToken(env);
+  if (!token) return {ok: false, error: 'The site could not sign in to its database: ' + _cronWhy};
+  try { await pollZoho(env, false); } catch (e) { /* still check with what we have */ }
+  const zones = (await fsListAll(env, 'zones', token)).filter(z => !z._deleted);
+  const inbox = await fsListAll(env, 'statusInbox', token);
+  const weekAgo = Date.now() - 7 * 864e5;
+  const groups = {};
+  zones.forEach(z => {
+    if (!z.statusUrl && !z.statusEmailFrom) return;
+    const g = z.group || z.name; (groups[g] = groups[g] || []).push(z);
+  });
+  const mem = (await fsGet(env, 'config/fridayCheck', token)) || {};
+  const today = new Date().toISOString().slice(0, 10);
+  const seen = mem.date === today ? (mem.sigs || {}) : {};
+  const flags = [], errors = [];
+  let checked = 0;
+  for (const [g, zs] of Object.entries(groups)) {
+    // Evidence: the live status page if there is one, else this week's newest email for the group.
+    let text = '', label = '';
+    const url = (zs.find(z => z.statusUrl) || {}).statusUrl;
+    if (url) {
+      try { const pg = await fetchStatusPage(url); if (!pg.thin) { text = pg.text; label = 'status website ' + pg.host; } }
+      catch (e) { errors.push(g + ': ' + (e && e.message)); }
+    }
+    if (!text) {
+      const ids = new Set(zs.map(z => z.id));
+      const mail = inbox.filter(m => m.kind !== 'crosscheck' && !String(m.from || '').startsWith('web@') && Date.parse(m.receivedAt) > weekAgo &&
+          (m.proposals || []).some(p => ids.has(p.zoneId)))
+        .sort((a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt))[0];
+      if (mail) { text = mail.text || ''; label = 'email from ' + mail.from + ' (' + String(mail.receivedAt).slice(0, 10) + ')'; }
+    }
+    let proposals = [], summary = '', problem = '';
+    if (!text) {
+      problem = 'No status post or email found this week.';
+      proposals = zs.map(z => ({zoneId: z.id, zoneName: z.name, status: 'unclear', note: 'map shows: ' + shownStatus(z)}));
+    } else {
+      let ai;
+      try { ai = await openaiRead(env, zs, text, label); checked++; }
+      catch (e) { errors.push(g + ': ' + (e && e.message)); continue; }
+      summary = String(ai.summary || '').slice(0, 400);
+      const items = ai.items || [];
+      const bad = [];
+      proposals = zs.map(z => {
+        const it = items.find(x => x.zone_id === z.id) || {};
+        const st = ['up', 'down'].includes(it.status) ? it.status : 'unclear';
+        const shown = shownStatus(z);
+        if (st !== 'unclear' && shown !== st) bad.push(z.name + ': map ' + shown + ', ChatGPT ' + st);
+        return {zoneId: z.id, zoneName: z.name, status: st, note: (String(it.note || '').slice(0, 160) + (st !== shown ? ' (map shows ' + shown + ')' : '')).trim()};
+      });
+      if (bad.length) problem = 'ChatGPT reads it differently: ' + bad.slice(0, 6).join('; ') + (bad.length > 6 ? '…' : '');
+    }
+    if (!problem) continue;
+    const sig = await sha(problem + JSON.stringify(proposals.map(p => p.status)));
+    if (seen[g] === sig && !manual) continue;   // second run: same flag already raised today
+    seen[g] = sig;
+    flags.push({g, problem});
+    await fsCreate(env, 'statusInbox', {
+      kind: 'crosscheck', from: 'friday-check@myeiruv.org', fromName: 'Friday check (ChatGPT)',
+      subject: 'Friday check: ' + g, emailDate: new Date().toUTCString(), receivedAt: new Date().toISOString(),
+      text: (label ? 'Source: ' + label + '\n\n' : '') + text.slice(0, 20000), group: g,
+      summary: problem + (summary ? ' — ' + summary : ''), proposals, state: 'pending'
+    }, token);
+  }
+  await fsPatch(env, 'config/fridayCheck', {date: today, sigs: seen}, token);
+  await fsPatch(env, 'config/zohoStatus', {fridayLast: new Date().toISOString(), fridayGroups: Object.keys(groups).length, fridayFlags: flags.length, fridayErrors: errors.join('\n').slice(0, 600)}, token);
+  if (flags.length && env.BREVO_KEY) {
+    await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'api-key': env.BREVO_KEY},
+      body: JSON.stringify({
+        sender: {name: 'MyEiruv', email: 'noreply@myeiruv.org'},
+        to: [{email: env.ADMIN_EMAIL || 'myeiruv@gmail.com'}],
+        subject: `Friday check: ${flags.length} eruv group(s) need a look`,
+        htmlContent: `<div style="font-family:Arial,sans-serif;max-width:560px"><p>The Friday second check found:</p><ul>${flags.map(f => '<li><b>' + esc(f.g) + '</b>: ' + esc(f.problem) + '</li>').join('')}</ul><p><a href="https://myeiruv.org">Open MyEiruv → Admin → This week</a></p></div>`
+      })
+    }).catch(() => {});
+  }
+  return {ok: true, groups: Object.keys(groups).length, checked, flags: flags.length, errors};
+}
 function shownStatus(z) {
   if (z.status === 'down') return 'down';
   const t = z.statusAt ? Date.parse(z.statusAt) : NaN;

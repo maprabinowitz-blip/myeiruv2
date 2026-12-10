@@ -1247,7 +1247,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1208.1939]');
+console.log('[MyEiruv build v1209.2327]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -3603,7 +3603,8 @@ function renderWeekAdmin(body){
   var loose=live.filter(function(z){return !z.group;}).length;
   var html='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">'
     +'<span class="adm-sec" style="margin:0">This week</span>'
-    +'<button class="ct-act" style="background:#e9eef8;color:#3c5384" onclick="zohoPoll()">↻ Check websites &amp; email now</button></div>'
+    +'<span style="display:flex;gap:6px;flex-wrap:wrap"><button class="ct-act" style="background:#e9eef8;color:#3c5384" onclick="zohoPoll()">↻ Check websites &amp; email now</button>'
+    +'<button class="ct-act" style="background:#eef6ee;color:#2f6b3a" onclick="fridayCheck()">✔ ChatGPT double-check</button></span></div>'
     +'<div style="margin-bottom:12px">'+chips+'</div>'
     +'<span class="adm-sec">Waiting for your OK</span><div id="weekInbox"><div style="font-size:.8rem;color:var(--muted)">Loading…</div></div>'
     +'<span class="adm-sec" style="margin-top:12px">Set status by group</span>';
@@ -3671,6 +3672,13 @@ function zohoConnect(){
   _zohoCall('zoho-connect',{code:code}).then(function(r){
     if(r&&r.ok){toast('Zoho connected: '+(r.mailbox||''),'ok');renderAdmin(_admSec);}
     else toast((r&&r.error)||'Could not connect','err');
+  }).catch(function(){toast('Could not reach the server','err');});
+}
+function fridayCheck(){
+  toast('ChatGPT is double-checking every group…','ok');
+  _zohoCall('friday-check').then(function(r){
+    if(r&&r.ok){toast(r.flags?r.flags+' group(s) need a look — see Waiting for your OK':'All '+r.checked+' checked group(s) match the map'+(r.errors&&r.errors.length?' ('+r.errors.length+' error: '+r.errors[0]+')':''),r.flags?'err':'ok');renderAdmin(_admSec);}
+    else toast((r&&r.error)||'Check failed','err');
   }).catch(function(){toast('Could not reach the server','err');});
 }
 function zohoPoll(){
@@ -6523,7 +6531,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1208.1939</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1209.2327</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
