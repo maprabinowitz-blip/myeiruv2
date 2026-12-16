@@ -1,0 +1,145 @@
+{
+ "label": "Groups 2: status pages for more eruvin",
+ "zones": [],
+ "patches": [
+  {
+   "id": "highland-park-nb-eruv",
+   "fields": {
+    "group": "Highland Park / New Brunswick",
+    "statusMode": "external",
+    "statusUrl": "https://hperuv.org/"
+   },
+   "ifEmpty": {
+    "hotline": "732-487-3788"
+   },
+   "appendBoundaryNote": "Status posted at hperuv.org; email list hperuv+subscribe@groups.io."
+  },
+  {
+   "id": "new-brunswick-eruv",
+   "fields": {
+    "group": "Highland Park / New Brunswick",
+    "statusMode": "external",
+    "statusUrl": "https://hperuv.org/"
+   },
+   "ifEmpty": {
+    "hotline": "732-487-3788"
+   },
+   "appendBoundaryNote": "Status posted at hperuv.org; email list hperuv+subscribe@groups.io."
+  },
+  {
+   "id": "five-towns-eruv",
+   "fields": {
+    "group": "Five Towns Eruv",
+    "statusMode": "external",
+    "statusUrl": "https://fivetownseruv.org/"
+   },
+   "ifEmpty": {
+    "hotline": "516-900-3831"
+   }
+  },
+  {
+   "id": "hewlett-extension",
+   "fields": {
+    "group": "Five Towns Eruv",
+    "statusMode": "external",
+    "statusUrl": "https://fivetownseruv.org/"
+   },
+   "ifEmpty": {
+    "hotline": "516-900-3831"
+   }
+  },
+  {
+   "id": "east-denver-eruv",
+   "fields": {
+    "group": "East Denver Eruv",
+    "statusMode": "external",
+    "statusUrl": "https://denvereruv.org/eruv-status"
+   }
+  },
+  {
+   "id": "oakland-eruv",
+   "fields": {
+    "group": "Oakland Eruv (Beth Jacob)",
+    "statusMode": "external",
+    "statusUrl": "https://www.bethjacoboakland.org/oakland-eruv.html"
+   },
+   "ifEmpty": {
+    "hotline": "510-482-1147"
+   }
+  },
+  {
+   "id": "Baltimore Eruv",
+   "fields": {
+    "group": "Eruv of Baltimore",
+    "statusMode": "external",
+    "statusUrl": "https://eruvstat.us/baltimore"
+   },
+   "ifEmpty": {
+    "hotline": "410-358-3788"
+   }
+  },
+  {
+   "id": "baltimore-eruv",
+   "fields": {
+    "group": "Eruv of Baltimore",
+    "statusMode": "external",
+    "statusUrl": "https://eruvstat.us/baltimore"
+   },
+   "ifEmpty": {
+    "hotline": "410-358-3788"
+   }
+  },
+  {
+   "id": "budapest-eruv",
+   "fields": {
+    "group": "Budapest Eruv",
+    "statusMode": "external",
+    "statusUrl": "https://eruv.hu/"
+   }
+  },
+  {
+   "id": "bushey-eruv",
+   "fields": {
+    "group": "Bushey Eruv (KLBD)",
+    "statusMode": "external",
+    "statusUrl": "https://www.eruv.co.uk/eruvin/bushey/"
+   }
+  },
+  {
+   "id": "chigwell-eruv",
+   "fields": {
+    "group": "Chigwell Eruv (KLBD)",
+    "statusMode": "external",
+    "statusUrl": "https://www.eruv.co.uk/eruvin/chigwell/"
+   }
+  },
+  {
+   "id": "waltham-brandeis-eruv",
+   "fields": {
+    "group": "Greater Boston Eruv",
+    "statusMode": "external"
+   },
+   "ifEmpty": {
+    "hotline": "781-446-9797"
+   },
+   "appendBoundaryNote": "Run by the Greater Boston Eruv Corporation (bostoneruv.org); weekly status line 781-446-9797, email list via info@bostoneruv.org."
+  },
+  {
+   "id": "eugene-eruv",
+   "fields": {
+    "group": "Eugene Eruv (Ahavas Torah)",
+    "statusMode": "external"
+   },
+   "appendBoundaryNote": "Status goes out on the Ahavas Torah email list (ahavastorah.info)."
+  },
+  {
+   "id": "champaign-urbana-eruv",
+   "fields": {
+    "group": "Champaign-Urbana Eruv",
+    "statusMode": "external"
+   },
+   "appendBoundaryNote": "Status updates by WhatsApp group via Illini Hillel (illinihillel.org/eruv)."
+  }
+ ],
+ "retire": []
+}
