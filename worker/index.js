@@ -857,6 +857,16 @@ Reply with JSON only, no other text:
       if (d.error) throw new Error(d.error.message || d.error.type);
       ai = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
     } catch (e) { console.log('[email] AI read failed:', e && e.message); }
+    if (!ai && env.OPENAI_KEY) try {   // ChatGPT: main reader while there are no Claude credits
+      const r = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + env.OPENAI_KEY},
+        body: JSON.stringify({model: env.OPENAI_MODEL || 'gpt-4.1-mini', temperature: 0, response_format: {type: 'json_object'},
+          messages: [{role: 'user', content: prompt}]})
+      });
+      const d = await r.json();
+      if (!r.ok || d.error) throw new Error((d.error && d.error.message) || r.status);
+      ai = JSON.parse(d.choices[0].message.content);
+    } catch (e) { console.log('[email] ChatGPT read failed:', e && e.message); }
     if (!ai && env.AI) try {   // Cloudflare Workers AI: free daily allowance
       const r = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
         messages: [{role: 'user', content: prompt}], max_tokens: 1500, temperature: 0
