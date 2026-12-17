@@ -758,6 +758,7 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
   <div class="adm-nav">
     <button class="anav on" onclick="aN(this,'week')">This week</button>
     <button class="anav" onclick="aN(this,'eruvin')">Eiruvin</button>
+    <button class="anav" onclick="aN(this,'mail')">Inbox</button>
     <button class="anav" onclick="aN(this,'sources')">Sources</button>
     <button class="anav" onclick="aN(this,'more')">More</button>
   </div>
@@ -1247,7 +1248,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1216.1547]');
+console.log('[MyEiruv build v1217.0139]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -3835,10 +3836,64 @@ function groupSetStatus(g,status){
     refreshStatusViews();renderAdmin(_admSec);try{checkHereStatus();}catch(_){}
   });
 }
+/* Inbox tab: info@myeiruv.org, read through the worker (Zoho API, read-only) */
+var _mail={list:null,open:null,text:'',err:'',all:false};
+function renderMailAdmin(body){
+  body=body||document.getElementById('admBody');
+  var h='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">'
+    +'<div style="font-size:.8rem;color:var(--muted)">info@myeiruv.org · newest first</div>'
+    +'<span style="display:flex;gap:6px"><button class="ct-act" style="background:#e9eef8;color:#3c5384" onclick="mailLoad(true)">\u21bb Refresh</button>'
+    +'<a class="ct-act" style="background:#f1f1f1;color:#333;text-decoration:none" href="https://mail.zoho.com" target="_blank" rel="noopener">Reply in Zoho \u2197</a></span></div>';
+  if(_mail.err)h+='<div style="background:#fdecec;color:#8a1f1f;border-radius:8px;padding:8px 10px;font-size:.82rem;margin-bottom:10px;user-select:text">'+_stEsc(_mail.err)+'</div>';
+  if(_mail.open){
+    var m=_mail.open, groups={};(S.eruvin||[]).forEach(function(z){if(!z._deleted&&(z.statusUrl||z.statusEmailFrom||z.group))groups[z.group||z.name]=1;});
+    h+='<button class="ct-act" style="background:#f1f1f1;color:#333;margin-bottom:8px" onclick="_mail.open=null;renderMailAdmin()">\u2190 Back</button>'
+      +'<div style="font-weight:700;font-size:.95rem;margin-bottom:2px">'+_stEsc(m.subject||'(no subject)')+'</div>'
+      +'<div style="font-size:.78rem;color:var(--muted);margin-bottom:10px">'+_stEsc(m.fromName||m.from)+' &lt;'+_stEsc(m.from)+'&gt; · '+new Date(m.time).toLocaleString()+'</div>'
+      +'<div style="white-space:pre-wrap;font-size:.84rem;line-height:1.5;background:var(--bg2,#fafafa);border:1px solid var(--border,#e5e5e5);border-radius:8px;padding:10px;max-height:55vh;overflow:auto;user-select:text">'+(_mail.text?_stEsc(_mail.text):'Loading\u2026')+'</div>'
+      +'<div style="margin-top:10px;font-size:.8rem;color:var(--muted)">Is this a weekly status email? Send it to the status reader for a group:</div>'
+      +'<div style="display:flex;gap:6px;margin-top:6px"><select id="mailGroup" style="flex:1;padding:6px;border-radius:6px;border:1px solid #ccc"><option value="">Choose group\u2026</option>'
+      +Object.keys(groups).sort().map(function(g){return '<option>'+_stEsc(g)+'</option>';}).join('')+'</select>'
+      +'<button class="ct-act" style="background:#eef6ee;color:#2f6b3a" onclick="mailToStatus()">Read as status</button></div>';
+    body.innerHTML=h;return;
+  }
+  if(!_mail.list){h+='<div style="color:var(--muted);font-size:.85rem">Loading\u2026</div>';body.innerHTML=h;if(!_mail.err)mailLoad();return;}
+  if(!_mail.list.length)h+='<div style="color:var(--muted);font-size:.85rem">No emails.</div>';
+  _mail.list.forEach(function(m,i){
+    h+='<div onclick="mailOpen('+i+')" style="cursor:pointer;padding:9px 6px;border-bottom:1px solid var(--border,#eee)">'
+      +'<div style="display:flex;justify-content:space-between;gap:8px"><span style="font-size:.85rem;'+(m.unread?'font-weight:700':'')+'">'+_stEsc(m.fromName||m.from)+'</span>'
+      +'<span style="font-size:.72rem;color:var(--muted);white-space:nowrap">'+new Date(m.time).toLocaleDateString(undefined,{month:'short',day:'numeric'})+'</span></div>'
+      +'<div style="font-size:.82rem;'+(m.unread?'font-weight:600':'')+'">'+_stEsc(m.subject||'(no subject)')+(m.attach?' \ud83d\udcce':'')+'</div>'
+      +'<div style="font-size:.76rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+_stEsc(m.summary)+'</div></div>';
+  });
+  body.innerHTML=h;
+}
+function mailLoad(force){
+  if(force){_mail.list=null;_mail.err='';renderMailAdmin();return;}
+  _zohoCall('mail-list',{limit:50}).then(function(r){
+    if(r&&r.ok){_mail.list=r.messages||[];_mail.err='';}else{_mail.list=[];_mail.err=(r&&r.error)||'Could not load the inbox';}
+    if(_admSec==='mail')renderMailAdmin();
+  }).catch(function(){_mail.list=[];_mail.err='Could not reach the server';if(_admSec==='mail')renderMailAdmin();});
+}
+function mailOpen(i){
+  var m=_mail.list[i];if(!m)return;_mail.open=m;_mail.text='';m.unread=false;renderMailAdmin();
+  _zohoCall('mail-read',{id:m.id,folderId:m.folderId}).then(function(r){
+    if(_mail.open!==m)return;_mail.text=(r&&r.ok)?(r.text||'(empty)'):('Could not open: '+((r&&r.error)||''));renderMailAdmin();
+  });
+}
+function mailToStatus(){
+  var g=(document.getElementById('mailGroup')||{}).value,m=_mail.open;
+  if(!g||!m){toast('Choose a group first','err');return;}
+  toast('Reading it for '+g+'\u2026','ok');
+  _zohoCall('mail-to-status',{id:m.id,folderId:m.folderId,group:g}).then(function(r){
+    if(r&&r.ok)toast('Done \u2014 see This week \u2192 Waiting for your OK','ok');else toast((r&&r.error)||'Could not read it','err');
+  });
+}
 var _admSec='week';
 function renderAdmin(sec){
   var body=document.getElementById('admBody');
-  if(['week','eruvin','sources','more'].indexOf(sec)>=0)_admSec=sec;
+  if(['week','eruvin','mail','sources','more'].indexOf(sec)>=0)_admSec=sec;
+  if(sec==='mail'){renderMailAdmin(body);return;}
   if(sec==='week'){renderWeekAdmin(body);return;}
   if(sec==='sources'){renderSourcesAdmin(body);return;}
   if(sec==='more'){renderMoreAdmin(body);return;}
@@ -6540,7 +6595,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1216.1547</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1217.0139</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>

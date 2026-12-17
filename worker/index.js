@@ -19,13 +19,16 @@ export default {
     let body; try{body=await req.json();}catch{return json({error:'bad json'},400,allow);}
     const action = req.headers.get('X-Action')||'anthropic';
 
-    if (action === 'zoho-connect' || action === 'zoho-poll' || action === 'status-poll' || action === 'web-test' || action === 'friday-check') {
+    if (action === 'zoho-connect' || action === 'zoho-poll' || action === 'status-poll' || action === 'web-test' || action === 'friday-check' || action === 'mail-list' || action === 'mail-read' || action === 'mail-to-status') {
       const who = await verifyAdmin(env, body.idToken);
       if (!who) return json({error: 'Sign in as an admin first.'}, 403, allow);
       try {
         let r;
         if (action === 'zoho-connect') r = await zohoConnect(env, String(body.code || '').trim(), who);
         else if (action === 'friday-check') r = await fridayCrossCheck(env, true);
+        else if (action === 'mail-list') r = await mailList(env, Number(body.limit) || 40, String(body.folder || 'inbox'));
+        else if (action === 'mail-read') r = await mailRead(env, String(body.id || ''), String(body.folderId || ''));
+        else if (action === 'mail-to-status') r = await mailToStatus(env, String(body.id || ''), String(body.folderId || ''), String(body.group || ''));
         else if (action === 'web-test') r = await webTest(env, String(body.url || '').trim(), String(body.group || ''));
         else if (action === 'status-poll') {
           const w = await pollWebsites(env);
@@ -995,6 +998,52 @@ async function zohoConnect(env, code, who) {
   if (!a || !b) return {ok: false, error: 'Zoho accepted the code, but saving the connection was refused by the database. Check that the Firestore rules with the "config" block are published, then generate a NEW code and connect again.'};
   return {ok: true, mailbox: acc.primaryEmailAddress || acc.mailboxAddress || ''};
 }
+/* ── Admin inbox: read-only view of info@myeiruv.org through the Zoho API ── */
+async function _zohoSession(env) {
+  const token = await cronToken(env);
+  if (!token) throw new Error('The site could not sign in to its database: ' + _cronWhy);
+  const cfg = await fsGet(env, 'config/zoho', token);
+  if (!cfg || !cfg.refreshToken) throw new Error('Zoho is not connected yet.');
+  const t = await zohoToken(env, {grant_type: 'refresh_token', refresh_token: cfg.refreshToken});
+  if (!t.access_token) throw new Error('Zoho refused the saved connection (' + (t.error || '?') + '). Connect again.');
+  return {token, cfg, access: t.access_token};
+}
+async function mailList(env, limit, folder) {
+  const {cfg, access} = await _zohoSession(env);
+  const qs = folder === 'all' ? '' : (cfg.inboxId ? `folderId=${cfg.inboxId}&` : '');
+  const list = await zohoGet(env, `accounts/${cfg.accountId}/messages/view?${qs}limit=${Math.min(Math.max(limit, 5), 100)}&sortorder=false`, access) || [];
+  return {ok: true, mailbox: cfg.mailbox || '', messages: list.map(m => ({
+    id: String(m.messageId || ''), folderId: String(m.folderId || cfg.inboxId || ''),
+    from: String(m.fromAddress || '').replace(/^.*<|>.*$/g, '').trim(), fromName: String(m.sender || ''),
+    subject: String(m.subject || ''), summary: String(m.summary || '').slice(0, 220),
+    time: Number(m.receivedTime || 0), unread: String(m.status) === '0' || m.status === 0,
+    attach: m.hasAttachment === '1' || m.hasAttachment === true
+  }))};
+}
+async function mailRead(env, id, folderId) {
+  if (!id) return {ok: false, error: 'No message chosen.'};
+  const {cfg, access} = await _zohoSession(env);
+  const c = await zohoGet(env, `accounts/${cfg.accountId}/folders/${folderId || cfg.inboxId}/messages/${id}/content`, access);
+  return {ok: true, text: htmlToText((c && c.content) || '').slice(0, 60000)};
+}
+async function mailToStatus(env, id, folderId, group) {
+  if (!id || !group) return {ok: false, error: 'Choose an email and a group.'};
+  const {token, cfg, access} = await _zohoSession(env);
+  const zones = (await fsListAll(env, 'zones', token)).filter(z => !z._deleted);
+  const only = zones.filter(z => (z.group || z.name) === group);
+  if (!only.length) return {ok: false, error: 'No eruvin in group "' + group + '".'};
+  const list = await zohoGet(env, `accounts/${cfg.accountId}/messages/view?${cfg.inboxId ? 'folderId=' + cfg.inboxId + '&' : ''}limit=100&sortorder=false`, access) || [];
+  const m = list.find(x => String(x.messageId) === id) || {};
+  const c = await zohoGet(env, `accounts/${cfg.accountId}/folders/${folderId || cfg.inboxId}/messages/${id}/content`, access);
+  const from = String(m.fromAddress || '').replace(/^.*<|>.*$/g, '').trim().toLowerCase();
+  const when = Number(m.receivedTime || Date.now());
+  const doc = await processStatusMail(env, {
+    from, fromName: m.sender || from, subject: m.subject || '', date: new Date(when).toUTCString(),
+    receivedAt: new Date(when).toISOString(), text: htmlToText((c && c.content) || '') || String(m.summary || ''), zohoId: id
+  }, zones, token, only);
+  return {ok: true, summary: doc && doc.summary};
+}
+
 async function pollZoho(env, manual) {
   const token = await cronToken(env);
   if (!token) return {ok: false, error: 'The site could not sign in to its database: ' + _cronWhy};
