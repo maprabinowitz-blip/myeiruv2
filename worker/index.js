@@ -19,7 +19,7 @@ export default {
     let body; try{body=await req.json();}catch{return json({error:'bad json'},400,allow);}
     const action = req.headers.get('X-Action')||'anthropic';
 
-    if (action === 'zoho-connect' || action === 'zoho-poll' || action === 'status-poll' || action === 'web-test' || action === 'friday-check' || action === 'mail-list' || action === 'mail-read' || action === 'mail-to-status') {
+    if (action === 'zoho-connect' || action === 'zoho-poll' || action === 'status-poll' || action === 'web-test' || action === 'friday-check' || action === 'mail-list' || action === 'mail-read' || action === 'mail-to-status' || action === 'mail-send') {
       const who = await verifyAdmin(env, body.idToken);
       if (!who) return json({error: 'Sign in as an admin first.'}, 403, allow);
       try {
@@ -28,6 +28,7 @@ export default {
         else if (action === 'friday-check') r = await fridayCrossCheck(env, true);
         else if (action === 'mail-list') r = await mailList(env, Number(body.limit) || 40, String(body.folder || 'inbox'));
         else if (action === 'mail-read') r = await mailRead(env, String(body.id || ''), String(body.folderId || ''));
+        else if (action === 'mail-send') r = await mailSend(env, body);
         else if (action === 'mail-to-status') r = await mailToStatus(env, String(body.id || ''), String(body.folderId || ''), String(body.group || ''));
         else if (action === 'web-test') r = await webTest(env, String(body.url || '').trim(), String(body.group || ''));
         else if (action === 'status-poll') {
@@ -1026,6 +1027,29 @@ async function mailRead(env, id, folderId) {
   const c = await zohoGet(env, `accounts/${cfg.accountId}/folders/${folderId || cfg.inboxId}/messages/${id}/content`, access);
   return {ok: true, text: htmlToText((c && c.content) || '').slice(0, 60000)};
 }
+const SCOPE_HELP = 'Zoho has not given the site permission to send. In Zoho API Console \u2192 Self Client \u2192 Generate Code, use the scope ZohoMail.messages.ALL,ZohoMail.accounts.READ,ZohoMail.folders.READ, then paste the new code under Admin \u2192 Sources \u2192 Reconnect.';
+async function mailSend(env, b) {
+  const to = String(b.to || '').trim(), text = String(b.text || '').trim();
+  if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+(\s*[,;]\s*[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)*$/.test(to)) return {ok: false, error: 'Enter a valid "To" address.'};
+  if (!text) return {ok: false, error: 'Write a message first.'};
+  const {cfg, access} = await _zohoSession(env);
+  const from = cfg.mailbox;
+  if (!from) return {ok: false, error: 'The connected mailbox address is unknown. Reconnect Zoho.'};
+  const payload = {fromAddress: from, toAddress: to.replace(/;/g, ','), subject: String(b.subject || '').slice(0, 250),
+    content: text.slice(0, 50000), mailFormat: 'plaintext'};
+  if (b.cc) payload.ccAddress = String(b.cc).replace(/;/g, ',');
+  let url = `${zohoHosts(env).mail}/api/accounts/${cfg.accountId}/messages`;
+  if (b.replyTo) { url += '/' + encodeURIComponent(String(b.replyTo)); payload.action = 'reply'; }
+  const r = await fetch(url, {method: 'POST', headers: {Authorization: `Zoho-oauthtoken ${access}`, 'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const t = JSON.stringify(d).slice(0, 300);
+    if (r.status === 401 || /SCOPE|scope|permission/i.test(t)) return {ok: false, error: SCOPE_HELP};
+    return {ok: false, error: 'Zoho could not send it (' + r.status + '): ' + t};
+  }
+  return {ok: true};
+}
+
 async function mailToStatus(env, id, folderId, group) {
   if (!id || !group) return {ok: false, error: 'Choose an email and a group.'};
   const {token, cfg, access} = await _zohoSession(env);
