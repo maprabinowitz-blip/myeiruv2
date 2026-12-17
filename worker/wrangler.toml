@@ -1,6 +1,8 @@
 name = "myeiruv-api"
 main = "index.js"
 compatibility_date = "2024-01-01"
+# Keep variables added in the Cloudflare dashboard when this file is deployed.
+keep_vars = true
 
 # Cloudflare Workers AI (free daily allowance) reads status emails/pages.
 [ai]
