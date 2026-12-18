@@ -579,7 +579,20 @@ async function fridayCrossCheck(env, manual) {
         if (st !== 'unclear' && shown !== st) bad.push(z.name + ': map ' + shown + ', ChatGPT ' + st);
         return {zoneId: z.id, zoneName: z.name, status: st, note: (String(it.note || '').slice(0, 160) + (st !== shown ? ' (map shows ' + shown + ')' : '')).trim()};
       });
+      // Map shows no current status (check-with / not confirmed) but the source is clear: just fill it in.
+      let filled = 0;
+      for (const p of proposals) {
+        const z = zs.find(x => x.id === p.zoneId), shown = shownStatus(z);
+        if (p.status !== 'unclear' && shown !== 'up' && shown !== 'down' && z.statusManual !== true) {
+          if (await fsPatch(env, 'zones/' + z.id, {status: p.status, note: p.note.replace(/ \(map shows [a-z]+\)$/, ''),
+              statusAt: new Date().toISOString(), statusSource: 'email', checkedBy: 'Friday check of ' + (label || 'source')}, token)) {
+            filled++; p.applied = true;
+            const k = bad.findIndex(b => b.startsWith(z.name + ':')); if (k >= 0) bad.splice(k, 1);
+          }
+        }
+      }
       if (bad.length) problem = 'ChatGPT reads it differently: ' + bad.slice(0, 6).join('; ') + (bad.length > 6 ? '…' : '');
+      if (filled) summary = filled + ' filled in on the map. ' + summary;
     }
     if (!problem) continue;
     const sig = await sha(problem + JSON.stringify(proposals.map(p => p.status)));
@@ -901,19 +914,21 @@ Reply with JSON only, no other text:
         return {zoneId: z.id, zoneName: z.name, status: st, note: String(it.note || '').slice(0, 200)};
       });
       if (ai.is_status_email === false) doc.state = 'ignored';
-      const clear = doc.proposals.length && doc.proposals.every(p => p.status !== 'unclear');
-      const auto = !ai.keyword && (!ai.free || ai.agrees) && matched.every(z => z.statusEmailAuto === true);
+      // Automatic by default: every clear up/down answer goes on the map. Unclear ones wait for the admin.
+      // A group can opt out (statusManual). The word check alone never applies; the free model only when the word check agrees.
+      const auto = !ai.keyword && (!ai.free || ai.agrees);
       if (mail.dryRun) return doc;
-      if (doc.state === 'pending' && clear && auto) {
-        let ok = 0;
+      if (doc.state === 'pending' && auto) {
+        const src = mail.from.startsWith('web@') ? 'Status page ' + mail.from.split('@')[1] : 'Email from ' + (mail.from.split('@')[1] || mail.from);
+        let done = 0, held = 0;
         for (const p of doc.proposals) {
+          if (p.status === 'unclear' || byId[p.zoneId].statusManual === true) { held++; continue; }
           if (await fsPatch(env, 'zones/' + p.zoneId, {
-            status: p.status, note: p.note, statusAt: mail.receivedAt || now, statusSource: 'email',
-            checkedBy: 'Email from ' + (mail.from.split('@')[1] || mail.from)
-          }, token)) ok++;
+            status: p.status, note: p.note, statusAt: mail.receivedAt || now, statusSource: 'email', checkedBy: src
+          }, token)) { done++; p.applied = true; } else held++;
         }
-        doc.state = ok === doc.proposals.length ? 'auto' : 'pending';
-        if (doc.state === 'pending') doc.summary += ' (Automatic update failed for some eiruvin; please apply by hand.)';
+        if (!held) doc.state = 'auto';
+        else if (done) doc.summary += ` (${done} updated on the map automatically; ${held} need you.)`;
       }
     }
   }

@@ -1248,7 +1248,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1217.0142]');
+console.log('[MyEiruv build v1217.2222]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -3754,7 +3754,7 @@ function renderGroupsAdmin(body){
       +'<button class="ct-act" style="background:#e9eef8;color:#3c5384" data-g="'+_stEsc(g)+'" data-i="'+gi+'" onclick="groupTestWeb(this.dataset.g,this.dataset.i)">Test</button></div>'
       +'<div id="gtest-'+gi+'" style="grid-column:1/3"></div>'
       +'<input class="fi" id="gmail-'+gi+'" placeholder="Status emails come from (address or @domain)" value="'+_stEsc(z0.statusEmailFrom||'')+'">'
-      +'<label style="display:flex;align-items:center;gap:6px;font-size:.74rem;color:var(--muted)"><input type="checkbox" id="gauto-'+gi+'"'+(z0.statusEmailAuto?' checked':'')+'> Apply clear updates automatically</label>'
+      +'<label style="display:flex;align-items:center;gap:6px;font-size:.74rem;color:var(--muted)"><input type="checkbox" id="gauto-'+gi+'"'+(z0.statusManual?' checked':'')+'> Hold updates for my OK (off = clear updates go on the map automatically)</label>'
       +'</div>'
       +'<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">'
       +'<button class="btn btn-navy" style="flex:1" data-g="'+_stEsc(g)+'" data-i="'+gi+'" onclick="groupSaveSettings(this.dataset.g,this.dataset.i)">Save settings</button>'
@@ -3810,7 +3810,7 @@ function groupAssign(ids,g){
 function groupSaveSettings(g,i){
   var mode=document.getElementById('gmode-'+i).value,url=document.getElementById('gurl-'+i).value.trim(),hot=document.getElementById('ghot-'+i).value.trim();
   var em=(document.getElementById('gmail-'+i).value||'').trim().toLowerCase(),auto=document.getElementById('gauto-'+i).checked;
-  var zs=_groupZones(g),f={statusUrl:url,hotline:hot,statusEmailFrom:em,statusEmailAuto:!!(auto&&em)};
+  var zs=_groupZones(g),f={statusUrl:url,hotline:hot,statusEmailFrom:em,statusManual:!!auto};
   if(mode)f.statusMode=mode;
   Promise.all(zs.map(function(z){return _gPatch(z,Object.assign({},f));})).then(function(r){
     var bad=r.filter(function(x){return x===false;}).length;
@@ -6622,7 +6622,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1217.0142</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1217.2222</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
