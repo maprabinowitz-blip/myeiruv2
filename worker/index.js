@@ -1203,7 +1203,7 @@ async function eruvstatList() {
   const r = await fetch('https://eruvstat.us/api/v2/eruvin', {headers: {'Accept': 'application/json', 'User-Agent': 'MyEiruv.org status reader'}});
   if (!r.ok) throw new Error('eruvstat.us list ' + r.status);
   const d = await r.json();
-  _esList = (d.data || d.eruvin || d.items || (Array.isArray(d) ? d : [])); _esAt = Date.now();
+  _esList = Array.isArray(d) ? d : (d.data || d.eruvin || d.items || Object.values(d).find(v => Array.isArray(v)) || []); _esAt = Date.now();
   return _esList;
 }
 async function eruvstatStatus(url) {
