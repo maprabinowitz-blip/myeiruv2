@@ -1287,7 +1287,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1219.2202]');
+console.log('[MyEiruv build v1219.2205]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -5076,14 +5076,28 @@ function _updateCdLayers(){
 
 // ── KML Import ──────────────────────────────────────────────────────────────
 function importFromGoogleMaps(){
-  var url = prompt('Paste the Google My Maps URL or embed URL:\n\nExample:\nhttps://www.google.com/maps/d/viewer?mid=1abc...\nhttps://www.google.com/maps/d/embed?mid=1abc...');
+  var url = prompt('Paste the eiruv\u2019s website, or its Google My Maps link:\n\nExamples:\nhttps://www.someeruv.org\nhttps://www.google.com/maps/d/viewer?mid=1abc...\nhttps://www.google.com/maps/d/embed?mid=1abc...');
   if(!url) return;
   // Extract mid
   var mid = (url.match(/[?&]mid=([^&\s"'<>]+)/) || [])[1];
   if(!mid){
-    toast('Could not find map ID in URL — use the full Google Maps viewer URL','err');
+    // Not a Google map link: look for the eiruv's map on that website
+    toast('Looking for a map on that website\u2026','ok');
+    _zohoCall('map-find',{url:url.trim()}).then(function(r){
+      if(!r||!r.ok){toast((r&&r.error)||'No map found','err');return;}
+      var g=r.found.filter(function(f){return f.kind==='google';})[0];
+      if(g){toast('Found a Google map on the site \u2014 importing','ok');_gmImportMid(g.mid);return;}
+      toast('Found a KML file on the site \u2014 importing','ok');
+      var k=r.found.filter(function(f){return f.kml;})[0];
+      if(k){_parseAndLoadKml(k.kml,'');return;}
+      fetch(r.found[0].url).then(function(x){return x.text();}).then(function(t){_parseAndLoadKml(t,'');})
+        .catch(function(){toast('Found '+r.found[0].url+' but could not download it. Open it, save the file, and use Import KML.','err');});
+    }).catch(function(){toast('Could not reach the server','err');});
     return;
   }
+  _gmImportMid(mid);
+}
+function _gmImportMid(mid){
   toast('Fetching KML from Google Maps…','ok');
   fetch('https://api.myeiruv.org',{
     method:'POST',
@@ -6800,7 +6814,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1219.2202</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1219.2205</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>

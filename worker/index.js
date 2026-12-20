@@ -19,7 +19,7 @@ export default {
     let body; try{body=await req.json();}catch{return json({error:'bad json'},400,allow);}
     const action = req.headers.get('X-Action')||'anthropic';
 
-    if (action === 'zoho-connect' || action === 'zoho-poll' || action === 'status-poll' || action === 'web-test' || action === 'friday-check' || action === 'mail-list' || action === 'mail-read' || action === 'mail-to-status' || action === 'mail-send' || action === 'eruv-directory') {
+    if (action === 'zoho-connect' || action === 'zoho-poll' || action === 'status-poll' || action === 'web-test' || action === 'friday-check' || action === 'mail-list' || action === 'mail-read' || action === 'mail-to-status' || action === 'mail-send' || action === 'eruv-directory' || action === 'map-find') {
       const who = await verifyAdmin(env, body.idToken);
       if (!who) return json({error: 'Sign in as an admin first.'}, 403, allow);
       try {
@@ -28,6 +28,7 @@ export default {
         else if (action === 'friday-check') r = await fridayCrossCheck(env, true);
         else if (action === 'mail-list') r = await mailList(env, Number(body.limit) || 40, String(body.folder || 'inbox'));
         else if (action === 'mail-read') r = await mailRead(env, String(body.id || ''), String(body.folderId || ''));
+        else if (action === 'map-find') r = await mapFind(String(body.url || ''));
         else if (action === 'eruv-directory') r = await eruvDirectory();
         else if (action === 'mail-send') r = await mailSend(env, body);
         else if (action === 'mail-to-status') r = await mailToStatus(env, String(body.id || ''), String(body.folderId || ''), String(body.group || ''));
@@ -1218,6 +1219,44 @@ async function eruvstatStatus(url) {
   return {title: e.title || slug, effective: String(st.effective || st.raw || 'not checked').toLowerCase(), message: st.message || '',
     created: ts.created_iso || '', parsha: tk.parsha || ''};
 }
+// Look through an eruv's web page (and pages it links to on the same site with "map" in them)
+// for an embedded Google My Maps id or a KML/KMZ file.
+async function mapFind(url) {
+  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  let u; try { u = new URL(url); } catch (_) { return {ok: false, error: 'That is not a web address.'}; }
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(u.hostname) || /^(localhost|127\.|10\.|192\.168\.|169\.254\.)/.test(u.hostname)) return {ok: false, error: 'That address is not allowed.'};
+  const mids = new Set(), kmls = new Set(), seen = new Set();
+  const scan = async (pageUrl, depth) => {
+    if (seen.has(pageUrl) || seen.size > 6) return; seen.add(pageUrl);
+    let html = '';
+    try {
+      const r = await fetch(pageUrl, {headers: {'User-Agent': 'Mozilla/5.0 (MyEiruv.org map finder)', 'Accept': 'text/html,*/*'}, redirect: 'follow'});
+      if (!r.ok) return; html = (await r.text()).slice(0, 2_000_000);
+    } catch (_) { return; }
+    const dec = html.replace(/&amp;/g, '&').replace(/\\u003d/g, '=').replace(/\\u0026/g, '&');
+    for (const m of dec.matchAll(/google\.[a-z.]+\/maps\/d\/(?:u\/\d+\/)?(?:embed|viewer|edit|view|kml)\?[^"'<>\s]*?mid=([A-Za-z0-9_-]{10,})/g)) mids.add(m[1]);
+    for (const m of dec.matchAll(/(?:href|src)=["']([^"']+\.km[lz](?:\?[^"']*)?)["']/gi)) { try { kmls.add(new URL(m[1], pageUrl).href); } catch (_) {} }
+    if (depth < 1) {
+      const links = [...dec.matchAll(/href=["']([^"'#]+)["'][^>]*>([^<]{0,60})</gi)]
+        .filter(m => /map|boundar|border|area/i.test(m[1] + ' ' + m[2]));
+      for (const m of links.slice(0, 5)) {
+        try { const n = new URL(m[1], pageUrl); if (n.hostname === u.hostname) await scan(n.href, depth + 1); } catch (_) {}
+      }
+    }
+  };
+  await scan(u.href, 0);
+  const found = [...mids].map(mid => ({kind: 'google', mid, url: 'https://www.google.com/maps/d/viewer?mid=' + mid}))
+    .concat([...kmls].map(k => ({kind: 'file', url: k})));
+  if (!found.length) return {ok: false, error: 'No Google map or KML file was found on ' + u.hostname + ' (checked ' + seen.size + ' page' + (seen.size === 1 ? '' : 's') + '). The map may be a picture only.'};
+  if (!mids.size) { const k = found.find(f => /\.kml(\?|$)/i.test(f.url)); if (k) { try { k.kml = (await kmlFromUrl(k.url)).slice(0, 3_000_000); } catch (_) {} } }
+  return {ok: true, found};
+}
+async function kmlFromUrl(url) {
+  const r = await fetch(url, {headers: {'User-Agent': 'Mozilla/5.0 (MyEiruv.org)'}});
+  if (!r.ok) throw new Error('KML file ' + r.status);
+  return r.text();
+}
+
 async function eruvDirectory() {
   const list = await eruvstatList();
   return {ok: true, source: 'eruvstat.us', eruvin: list.map(x => ({id: x.id, title: x.title, city: x.city, state: x.state, url: x.url}))};
