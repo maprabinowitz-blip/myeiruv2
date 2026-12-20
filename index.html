@@ -1287,7 +1287,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1219.2121]');
+console.log('[MyEiruv build v1219.2202]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -3670,6 +3670,29 @@ function renderSourcesAdmin(body){
     +'<span class="adm-sec" style="margin-top:12px">Past status updates</span><div id="srcHist"><button class="ct-act" style="background:#f2f2f2;color:#555" onclick="renderInboxAdmin(document.getElementById(\'srcHist\'),{noCard:true})">Show history</button></div>';
   renderZohoCard();
   renderGroupsAdmin(document.getElementById('srcGroups'));
+  body.insertAdjacentHTML('beforeend','<span class="adm-sec" style="margin-top:12px">Eruv directory (eruvstat.us)</span><div id="eruvDir"><button class="ct-act" style="background:#e9eef8;color:#3c5384" onclick="loadEruvDir()">\ud83c\udf10 Show eruvin with a status page</button></div>');
+}
+var _eruvDir=null;
+function loadEruvDir(){
+  var el=document.getElementById('eruvDir');if(el)el.innerHTML='<div style="color:var(--muted);font-size:.82rem">Loading\u2026</div>';
+  _zohoCall('eruv-directory').then(function(r){
+    if(!r||!r.ok){el.innerHTML='<div style="color:#b91c1c;font-size:.82rem">'+_stEsc((r&&r.error)||'Could not load')+'</div>';return;}
+    _eruvDir=r.eruvin||[];renderEruvDir('');
+  }).catch(function(){el.innerHTML='<div style="color:#b91c1c;font-size:.82rem">Could not reach the server</div>';});
+}
+function renderEruvDir(q){
+  var el=document.getElementById('eruvDir');if(!el||!_eruvDir)return;
+  var have={};(S.eruvin||[]).forEach(function(z){if(z.statusUrl)have[String(z.statusUrl).replace(/\/+$/,'').toLowerCase()]=1;});
+  var ql=(q||'').toLowerCase();
+  var list=_eruvDir.filter(function(e){return !ql||[e.title,e.city,e.state].join(' ').toLowerCase().indexOf(ql)>=0;})
+    .sort(function(a,b){return (a.state||'').localeCompare(b.state||'')||(a.title||'').localeCompare(b.title||'');});
+  el.innerHTML='<div style="font-size:.78rem;color:var(--muted);margin-bottom:6px">'+_eruvDir.length+' eruvin post their weekly status on eruvstat.us. Ones linked on MyEiruv are marked \u2713. To link one: put its address in a group\u2019s \u201cStatus website\u201d above \u2014 the site then reads the status exactly, with no AI.</div>'
+    +'<input class="fi" placeholder="Search name, city or state\u2026" value="'+_stEsc(q||'')+'" oninput="renderEruvDir(this.value)" style="width:100%;margin-bottom:6px">'
+    +list.map(function(e){var u=String(e.url||'').replace(/\/+$/,'');var on=have[u.toLowerCase()];
+      return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:1px solid var(--border,#eee);font-size:.8rem">'
+        +'<span>'+(on?'\u2713 ':'')+'<strong>'+_stEsc(e.title||'')+'</strong><span style="color:var(--muted)"> \u00b7 '+_stEsc([e.city,e.state].filter(Boolean).join(', '))+'</span></span>'
+        +'<span style="white-space:nowrap"><a href="'+_stEsc(u)+'" target="_blank" rel="noopener" style="color:var(--blue)">open \u2197</a> \u00b7 <a href="#" onclick="navigator.clipboard&&navigator.clipboard.writeText(\''+_stEsc(u).replace(/'/g,'')+'\');toast(\'Link copied\',\'ok\');return false" style="color:var(--blue)">copy</a></span></div>';}).join('');
+  var inp=el.querySelector('input');if(inp&&q){inp.focus();inp.setSelectionRange(q.length,q.length);}
 }
 /* ── Admin: More (rarely used) ── */
 function renderMoreAdmin(body){
@@ -6777,7 +6800,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1219.2121</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1219.2202</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>

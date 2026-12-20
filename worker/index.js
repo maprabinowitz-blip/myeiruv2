@@ -19,7 +19,7 @@ export default {
     let body; try{body=await req.json();}catch{return json({error:'bad json'},400,allow);}
     const action = req.headers.get('X-Action')||'anthropic';
 
-    if (action === 'zoho-connect' || action === 'zoho-poll' || action === 'status-poll' || action === 'web-test' || action === 'friday-check' || action === 'mail-list' || action === 'mail-read' || action === 'mail-to-status' || action === 'mail-send') {
+    if (action === 'zoho-connect' || action === 'zoho-poll' || action === 'status-poll' || action === 'web-test' || action === 'friday-check' || action === 'mail-list' || action === 'mail-read' || action === 'mail-to-status' || action === 'mail-send' || action === 'eruv-directory') {
       const who = await verifyAdmin(env, body.idToken);
       if (!who) return json({error: 'Sign in as an admin first.'}, 403, allow);
       try {
@@ -28,6 +28,7 @@ export default {
         else if (action === 'friday-check') r = await fridayCrossCheck(env, true);
         else if (action === 'mail-list') r = await mailList(env, Number(body.limit) || 40, String(body.folder || 'inbox'));
         else if (action === 'mail-read') r = await mailRead(env, String(body.id || ''), String(body.folderId || ''));
+        else if (action === 'eruv-directory') r = await eruvDirectory();
         else if (action === 'mail-send') r = await mailSend(env, body);
         else if (action === 'mail-to-status') r = await mailToStatus(env, String(body.id || ''), String(body.folderId || ''), String(body.group || ''));
         else if (action === 'web-test') r = await webTest(env, String(body.url || '').trim(), String(body.group || ''));
@@ -863,7 +864,11 @@ ${mail.text.slice(0, 12000)}
 Reply with JSON only, no other text:
 {"is_status_email": true|false, "summary": "one or two plain sentences", "items": [{"zone_id": "...", "status": "up|down|unclear", "note": ""}]}`;
     let ai = null;
-    if (env.ANTHROPIC_KEY) try {
+    if (mail.directStatus) {   // a status service that answers in data (eruvstat.us): no reading needed
+      const ds = mail.directStatus;
+      ai = {summary: ds.summary, is_status_email: true, items: matched.map(z => ({zone_id: z.id, status: ds.status, note: ds.note || ''}))};
+    }
+    if (!ai && env.ANTHROPIC_KEY) try {
       const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {'Content-Type': 'application/json', 'x-api-key': env.ANTHROPIC_KEY, 'anthropic-version': '2023-06-01'},
@@ -1191,6 +1196,33 @@ function groupsByUrl(zones) {
 function signature(doc) {
   return (doc.proposals || []).map(p => p.zoneId + ':' + p.status + ':' + String(p.note || '').toLowerCase().replace(/\s+/g, ' ').trim()).sort().join('|');
 }
+/* eruvstat.us: list of eruvin and each one's status, as JSON (https://eruvstat.us/api/v2/...) */
+let _esList = null, _esAt = 0;
+async function eruvstatList() {
+  if (_esList && Date.now() - _esAt < 6 * 3600e3) return _esList;
+  const r = await fetch('https://eruvstat.us/api/v2/eruvin', {headers: {'Accept': 'application/json', 'User-Agent': 'MyEiruv.org status reader'}});
+  if (!r.ok) throw new Error('eruvstat.us list ' + r.status);
+  const d = await r.json();
+  _esList = (d.data || d.eruvin || d.items || (Array.isArray(d) ? d : [])); _esAt = Date.now();
+  return _esList;
+}
+async function eruvstatStatus(url) {
+  const slug = url.replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop().toLowerCase();
+  const list = await eruvstatList();
+  const e = list.find(x => String(x.url || '').replace(/\/+$/, '').split('/').pop().toLowerCase() === slug || String(x.id) === slug);
+  if (!e) throw new Error('eruvstat.us has no eruv named "' + slug + '"');
+  const r = await fetch(e.status_url || `https://eruvstat.us/api/v2/eruv/${e.id}/status`, {headers: {'Accept': 'application/json', 'User-Agent': 'MyEiruv.org status reader'}});
+  if (!r.ok) throw new Error('eruvstat.us status ' + r.status);
+  const d = await r.json();
+  const st = d.status || {}, ts = d.timestamps || {}, tk = d.tokens || {};
+  return {title: e.title || slug, effective: String(st.effective || st.raw || 'not checked').toLowerCase(), message: st.message || '',
+    created: ts.created_iso || '', parsha: tk.parsha || ''};
+}
+async function eruvDirectory() {
+  const list = await eruvstatList();
+  return {ok: true, source: 'eruvstat.us', eruvin: list.map(x => ({id: x.id, title: x.title, city: x.city, state: x.state, url: x.url}))};
+}
+
 async function pollWebsites(env) {
   const token = await cronToken(env);
   if (!token) return {ok: false, error: 'The site could not sign in to its database: ' + _cronWhy};
@@ -1202,6 +1234,25 @@ async function pollWebsites(env) {
     const mem = (await fsGet(env, 'config/' + id, token)) || {};
     const upd = {url: pg.url, lastCheck: new Date().toISOString(), lastError: ''};
     try {
+      if (/^https?:\/\/(www\.)?eruvstat\.us\//i.test(pg.url)) {
+        // eruvstat.us publishes each eruv's status as data: use it directly
+        const st = await eruvstatStatus(pg.url);
+        const key2 = st.effective + '|' + st.created;
+        if (key2 !== mem.textHash) {
+          upd.textHash = key2;
+          const status = st.effective === 'up' ? 'up' : st.effective === 'down' ? 'down' : 'unclear';
+          const doc = await processStatusMail(env, {
+            from: 'web@eruvstat.us', fromName: st.title + ' (eruvstat.us)', subject: 'Status: ' + st.title,
+            date: new Date().toUTCString(), receivedAt: st.created || new Date().toISOString(),
+            text: `${st.title}: ${st.effective.toUpperCase()}${st.parsha ? ' \u2014 ' + st.parsha : ''}${st.message ? '\n' + st.message : ''}\nPosted ${st.created || '(no date)'}`,
+            directStatus: {status, note: (st.message || '').slice(0, 160), summary: `${st.title} posted "${st.effective}"${st.parsha ? ' for ' + st.parsha : ''} on eruvstat.us.`},
+            skipIf: d => signature(d) === (mem.resultSig || '')
+          }, zones, token, pg.zones);
+          if (doc) { const sig = signature(doc); if (sig !== (mem.resultSig || '')) found++; upd.resultSig = sig; upd.lastChange = new Date().toISOString(); }
+        }
+        await fsPatch(env, 'config/' + id, upd, token);
+        continue;
+      }
       const page = await fetchStatusPage(pg.url);
       if (page.thin) throw new Error('the page shows almost no text (its status may be a picture or load by script)');
       const h = await sha(page.text);
