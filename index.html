@@ -1287,7 +1287,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1219.2245]');
+console.log('[MyEiruv build v1219.2249]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -5597,6 +5597,8 @@ function copyZoneCheck(){
    zones to patch and zones to retire. Add an entry here when there is an update
    to run and delete it once it has been applied, so the admin page stays clean. */
 var SEED_UPDATES=[
+  {file:'milwaukee-montreal',title:'Add Milwaukee (5) and Montreal (6) eruvin',
+   desc:'Milwaukee: Glendale (status from asktshul.org), Bayside (phone line), Mequon (status from chabadmequon.org), West Side (Beth Jehudah hotline), East Side (status from eruvstat.us). Montreal: Grand Eruv / Greater Hampstead (status from eruvstat.us, with its two \u201cout\u201d areas), plus C\u00f4te-des-Neiges/NDG, C\u00f4te Saint-Luc, De Vimy, Outremont (Nov 2023) and TMR. Every note the eruvin publish is included; supervision where published. Touching eruvin are linked as \u201cnot confirmed\u201d; Glendale and Bayside are marked as not connected.'},
   {file:'eiruv-mehudar',title:'Add Eiruv Mehudar (Lakewood), March 2022 map',
    desc:'Adds the Eiruv Mehudar boundary from its March 2022 Google map (east Lakewood), with its status line (text @eiruvc to 81010, phone 641-715-3800 ext. 20438#) and contact email. Shown as \u201cCheck with the eiruv\u201d and marked not yet confirmed by the mashgichim.'},
   {file:'teaneck',title:'Teaneck: notes (run after you trace and save the zone)',
@@ -6816,7 +6818,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1219.2245</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1219.2249</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
