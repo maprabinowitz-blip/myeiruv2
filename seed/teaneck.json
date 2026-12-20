@@ -1,0 +1,16 @@
+{
+ "label": "Teaneck notes",
+ "zones": [],
+ "patches": [
+  {
+   "nameLike": "teaneck",
+   "fields": {
+    "boundaryNotes": "Teaneck-Bergenfield-New Milford-Bogota Eruv (tberuv.org). Two connected eruvin: North (blue on their map) and South (red), joined by five crossovers. It is generally not permissible to carry on any street that is a border of the eruv. Route 4 crossovers must be used with care. Contact your Rabbi about using any border street and all crossovers.",
+    "group": "Teaneck Eruv",
+    "statusMode": "external",
+    "source": "Teaneck eruv map, tberuv.org/Map.html, traced by MyEiruv"
+   }
+  }
+ ],
+ "retire": []
+}
