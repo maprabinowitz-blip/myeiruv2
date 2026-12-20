@@ -1,0 +1,19 @@
+{
+ "label": "Rabbinic supervision 1",
+ "zones": [],
+ "patches": [
+  {
+   "id": "east-denver-eruv",
+   "fields": {
+    "supervision": "Rabbi Shmuel Halpern (Young Israel of Denver); built under the guidance of Rabbi Shimon Eider z\"l"
+   }
+  },
+  {
+   "id": "eugene-eruv",
+   "fields": {
+    "supervision": "Rabbi Haim Jachter (Teaneck), with the haskamah of Rabbi Tzvi Fischer, Rosh Kollel of the Portland Kollel"
+   }
+  }
+ ],
+ "retire": []
+}

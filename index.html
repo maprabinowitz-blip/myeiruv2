@@ -1081,6 +1081,7 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
             <div style="font-size:.68rem;color:var(--muted);margin-top:4px">An Up that isn’t re-confirmed within 7 days shows as “Not confirmed this week”.</div></div>
           <div class="fg"><label class="lbl">Status website <span style="font-size:.68rem;color:var(--muted)">(where people can check this week’s status)</span></label><input class="fi" id="zoneStatusUrl" placeholder="e.g. eiruvofmonsey.org/status"></div>
           <div class="fg"><label class="lbl">Status hotline</label><input class="fi" id="zoneHotline" placeholder="e.g. 845-555-1234"></div>
+          <div class="fg"><label class="lbl">Rabbinic supervision</label><input class="fi" id="zoneSupervision" placeholder="e.g. London Beth Din, or Rav … (leave empty if unknown)"></div>
           <div class="fg"><label class="lbl">Group <span style="font-size:.68rem;color:var(--muted)">(eiruvin under one supervision; manage them together in Admin → Groups)</span></label><input class="fi" id="zoneGroup" list="zoneGroupList" placeholder="e.g. Eiruv of Monsey"><datalist id="zoneGroupList"></datalist></div>
           <div class="fg">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -1199,12 +1200,49 @@ function _stEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){re
 function _stHref(u){u=String(u||'').trim();return /^https?:\/\//i.test(u)?u:'https://'+u;}
 function _stHost(u){try{return new URL(_stHref(u)).host.replace(/^www\./,'');}catch(_){return String(u||'');}}
 // "Confirmed Fri, Nov 27, 2:10 PM by Yossi" (from the machine timestamp), else the older text stamp
+/* Parsha of the week, from Hebcal (diaspora), cached for a day. Used in "last updated" lines. */
+var _parshiyos=null;
+(function loadParshiyos(){
+  try{var c=JSON.parse(localStorage.getItem('myeiruv_parsha')||'null');if(c&&c.at>Date.now()-864e5){_parshiyos=c.list;return;}}catch(_){}
+  var d0=new Date(Date.now()-120*864e5),d1=new Date(Date.now()+21*864e5),f=function(d){return d.toISOString().slice(0,10);};
+  fetch('https://www.hebcal.com/hebcal?v=1&cfg=json&s=on&maj=on&i=off&start='+f(d0)+'&end='+f(d1))
+    .then(function(r){return r.json();}).then(function(j){
+      _parshiyos=(j.items||[]).filter(function(x){return x.category==='parashat'||(x.category==='holiday'&&x.subcat==='major');})
+        .map(function(x){return {d:x.date.slice(0,10),t:x.category==='parashat'?x.title.replace(/^Parashat /,'Parshas '):x.title};});
+      try{localStorage.setItem('myeiruv_parsha',JSON.stringify({at:Date.now(),list:_parshiyos}));}catch(_){}
+      try{renderEruvList();}catch(_){}try{if(typeof renderStatusList==='function')renderStatusList();}catch(_){}
+    }).catch(function(){});
+})();
+// The Shabbos (or Yom Tov) a status belongs to: the first one on or after that day, within a week.
+function parshaFor(t){
+  if(!_parshiyos)return '';
+  var day=new Date(t);day=new Date(day.getFullYear(),day.getMonth(),day.getDate());
+  var best=null;
+  _parshiyos.forEach(function(p){
+    var pd=new Date(p.d+'T12:00:00');
+    if(pd>=day&&pd-day<7*864e5&&(!best||pd<best.pd))best={pd:pd,t:p.t};
+  });
+  return best?best.t:'';
+}
+// "Thursday 12/17/2026 · Parshas Vayigash · 2:15 PM"
+function statusWhen(t){
+  var d=new Date(t);
+  var wd=d.toLocaleDateString('en-US',{weekday:'long'});
+  var num=(d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear();
+  var tm=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+  var p=parshaFor(t);
+  return wd+' '+num+(p?' \u00b7 '+p:'')+' \u00b7 '+tm;
+}
 function confirmedText(z){
   if(!z)return '';
   var t=z.statusAt?Date.parse(z.statusAt):NaN;
   if(isNaN(t))return z.lastChecked?'Last updated '+z.lastChecked:'';
-  var d=new Date(t).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-  return (z.status==='down'?'Marked down ':'Confirmed ')+d+(z.checkedBy?' by '+z.checkedBy:'');
+  return (z.status==='down'?'Marked down ':'Last updated ')+statusWhen(t)+(z.checkedBy?' \u00b7 '+z.checkedBy:'');
+}
+// Which rav or rabbinic body certifies this eiruv (only shown when known)
+function supervisionHtml(z,small){
+  if(!z||!z.supervision)return '';
+  return '<div class="st-sup" style="font-size:'+(small?'.74rem':'.8rem')+';margin-top:3px">\ud83d\udcdc Under the supervision of <strong>'+_stEsc(z.supervision)+'</strong></div>';
 }
 // Where to check this eruv's weekly status: its website and/or hotline
 function statusSourceHtml(z,small){
@@ -1248,7 +1286,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1219.2102]');
+console.log('[MyEiruv build v1219.2112]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -1383,7 +1421,7 @@ function showEruvPopup(e,ev){
       +'<div class="zb-main"><div class="zb-name">'+_zbEsc(z.name)+'</div>'
       +'<div class="zb-sub"><span style="color:'+col+';font-weight:600">'+lbl+'</span>'+(sub?' · '+sub:'')+'</div>'
       +(excl?'<div class="zb-warn">This spot is cut out of the eiruv (karpaf / exclusion)</div>':'')
-      +(statusSourceHtml(z,true)||'')
+      +(statusSourceHtml(z,true)||'')+supervisionHtml(z,true)
       +'</div>'
       +'<button class="zb-more" data-z="'+_zbEsc(z.id)+'" onclick="hideZoneBanner();openZoneDetail(this.dataset.z)">Details</button>'
       +'</div>';
@@ -1437,9 +1475,11 @@ function _zoneSlugs(){
 }
 function zoneUrl(z){return location.origin+'/eruv/'+(_zoneSlugs().byId[z.id]||_slug(z.id));}
 var _baseTitle=document.title;
-function _setPath(path,title){
+var _popNav=false;   // true while the back/forward button is replaying a view, so it is not pushed again
+function _setPath(path,title,push){
   try{
-    if(location.pathname!==path||location.search)history.replaceState(null,'',path+location.hash);
+    if(push&&!_popNav&&location.pathname!==path)history.pushState({path:path},'',path+location.hash);
+    else if(location.pathname!==path||location.search)history.replaceState(history.state,'',path+location.hash);
     document.title=title?title+' \u2014 MyEiruv':_baseTitle;
   }catch(_){}
 }
@@ -1512,7 +1552,7 @@ function showCity(f){
   var tab=document.querySelector('.s-tab');
   if(tab&&!tab.classList.contains('on'))sTab(tab,'check');
   renderEruvList();
-  _setPath(_homePath(),_homeTitle());
+  _setPath(_homePath(),_homeTitle(),true);
   setTimeout(function(){var l=document.getElementById('eruvListLbl');if(l)l.scrollIntoView({behavior:'smooth',block:'start'});},100);
 }
 function clearCityFilter(){
@@ -2492,7 +2532,7 @@ function toggleMapFs(){S.mapFs=!S.mapFs;document.body.classList.toggle('map-full
 
 // SIDEBAR
 function clearNoteMarkers(){(S.noteMarkers||[]).forEach(function(m){m.remove();});S.noteMarkers=[];}
-function sTab(btn,id){clearNoteMarkers();document.querySelectorAll('.s-tab').forEach(function(t){t.classList.remove('on');});btn.classList.add('on');document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('on');});document.getElementById('panel-'+id).classList.add('on');if(id==='alerts'&&!S.user)setTimeout(function(){openModal('vMain');},200);if(id==='status')checkHereStatus();try{history.pushState({tab:id},'',(id==='status'?'/':'/?tab='+id));}catch(e){}}
+function sTab(btn,id){clearNoteMarkers();document.querySelectorAll('.s-tab').forEach(function(t){t.classList.remove('on');});btn.classList.add('on');document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('on');});document.getElementById('panel-'+id).classList.add('on');if(id==='alerts'&&!S.user)setTimeout(function(){openModal('vMain');},200);if(id==='status')checkHereStatus();try{if(!_popNav)history.pushState({tab:id},'',(id==='status'?'/':'/?tab='+id));}catch(e){}}
 function fStatus(btn,f){document.querySelectorAll('.filter-row .chip').forEach(function(c){c.classList.remove('on');});btn.classList.add('on');renderStatus(f);}
 // ── Parsha / Hebrew timestamp ─────────────────────────────────────────────────
 // Returns "Shabbos Parshas X" or weekday name for a given Date
@@ -2560,7 +2600,7 @@ function renderStatus(f){
   f=f||'all';
   var list=f==='all'?S.eruvin:S.eruvin.filter(function(e){var s=stOf(e);return f==='review'?(s==='review'||s==='stale'||s==='ext'):s===f;});
   var SL=ST_SHORT,MSG={up:'Confirmed up this week.',review:'Rabbinical review in progress.',down:'Not kosher. Do not carry.',stale:'Not re-confirmed this week. Check with the eiruv.',ext:'Status not tracked on MyEiruv. Check with the eiruv.'};
-  document.getElementById('statusList').innerHTML=list.map(function(e){return '<div class="upd" onclick="flyTo(['+e.center+'],\''+e.name+'\')">'+'<div class="upd-hd"><span class="upd-nm">'+e.name+'</span><span class="badge '+ST_BADGE[stOf(e)]+'">'+SL[stOf(e)]+'</span></div>'+'<div class="upd-tm">'+(e.city||'')+(confirmedText(e)?' · '+confirmedText(e):'')+'</div>'+'<div class="upd-msg">'+(e.note||MSG[stOf(e)])+'</div>'+statusSourceHtml(e,true)+'</div>';}).join('')||'<div style="text-align:center;color:var(--muted);padding:18px;font-size:.8rem">No results.</div>';
+  document.getElementById('statusList').innerHTML=list.map(function(e){return '<div class="upd" onclick="flyTo(['+e.center+'],\''+e.name+'\')">'+'<div class="upd-hd"><span class="upd-nm">'+e.name+'</span><span class="badge '+ST_BADGE[stOf(e)]+'">'+SL[stOf(e)]+'</span></div>'+'<div class="upd-tm">'+(e.city||'')+(confirmedText(e)?' · '+confirmedText(e):'')+'</div>'+'<div class="upd-msg">'+(e.note||MSG[stOf(e)])+'</div>'+statusSourceHtml(e,true)+supervisionHtml(e,true)+'</div>';}).join('')||'<div style="text-align:center;color:var(--muted);padding:18px;font-size:.8rem">No results.</div>';
 }
 setTimeout(function(){
   if(window._zonesLoaded||(S&&S.eruvin&&S.eruvin.length))return;
@@ -2619,7 +2659,7 @@ function toggleEruvDetail(id){
 function showEruvDetail(id){
   var e=S.eruvin.find(function(x){return x.id===id;});
   if(!e)return;
-  _setPath('/eruv/'+(_zoneSlugs().byId[e.id]||_slug(e.id)),e.name);
+  _setPath('/eruv/'+(_zoneSlugs().byId[e.id]||_slug(e.id)),e.name,true);
 
   // Clear previous note markers
   (S.noteMarkers||[]).forEach(function(m){m.remove();});S.noteMarkers=[];
@@ -2795,7 +2835,7 @@ function showEruvDetail(id){
     // Last updated
     +(confirmedText(e)?'<div style="font-size:.7rem;color:var(--muted);margin-bottom:6px">'+_stEsc(confirmedText(e))+'</div>':'')
     +(statusExplain(e)?'<div class="st-why">'+statusExplain(e)+'</div>':'')
-    +statusSourceHtml(e)
+    +statusSourceHtml(e)+supervisionHtml(e)
     // Public note
     +(e.note?'<div style="font-size:.82rem;padding:8px 10px;background:var(--bg);border-radius:8px;margin-bottom:10px;border:1px solid var(--border);line-height:1.5">'+e.note+'</div>':'')
     +(e.backupStatus&&e.backupLines&&e.backupLines.length?      '<div style="padding:8px 10px;border-radius:8px;margin-bottom:10px;font-size:.78rem;line-height:1.5;border:1px solid '+(e.backupStatus==='up'?'#b2dfdb':e.backupStatus==='down'?'#ffcdd2':'#ffe082')+';background:'+(e.backupStatus==='up'?'#f0fff8':e.backupStatus==='down'?'#fff5f5':'#fffdf0')+'">'      +'<span style="font-weight:700;color:'+(e.backupStatus==='up'?'#1a7040':e.backupStatus==='down'?'var(--red)':'#7a5800')+'">'      +(e.backupStatus==='up'?'✓':e.backupStatus==='down'?'✕':'~')+' Backup Eruv (Park Terrace): '+(e.backupStatus==='up'?'Up':e.backupStatus==='down'?'Down':'Passel')+'</span>'      +(e.backupNote?'<div style="color:var(--muted);margin-top:2px;font-size:.72rem">'+e.backupNote+'</div>':'')      +'</div>':'')
@@ -4657,7 +4697,7 @@ function openDraw(mode,editId){
   S.editTargetId=editId||null;S.exclMode=false;S.curExcl=[];S.curAdj=[];_drawHistory=[];
   document.getElementById('drawOverlay').classList.add('on');
   document.getElementById('drawModeBadge').textContent=mode==='edit'?'Edit':'Draw';
-  ['zoneName','zoneCity','zoneNote','zoneDonate','zoneEmbed','zoneStatusUrl','zoneHotline','zoneGroup'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
+  ['zoneName','zoneCity','zoneNote','zoneDonate','zoneEmbed','zoneStatusUrl','zoneHotline','zoneGroup','zoneSupervision'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
   if(document.getElementById('zoneMode'))document.getElementById('zoneMode').value='external';
   _fillGroupList();
   document.getElementById('zoneStatus').value='up';
@@ -5432,6 +5472,8 @@ function copyZoneCheck(){
    zones to patch and zones to retire. Add an entry here when there is an update
    to run and delete it once it has been applied, so the admin page stays clean. */
 var SEED_UPDATES=[
+  {file:'supervision-1',title:'Rabbinic supervision (first batch)',
+   desc:'Writes who certifies the eiruv on East Denver (Rabbi Shmuel Halpern) and Eugene (Rabbi Haim Jachter). Only eiruvin whose supervising rav or beis din is published by the eiruv itself. You can add others in the zone editor under \u201cRabbinic supervision\u201d.'},
   {file:'oakland-2021',title:'Oakland Eruv: November 2021 map',
    desc:'Replaces the Oakland outline with Beth Jacob\u2019s current map (south of 580 and north Piedmont). Draws every boundary street in its color: red = street outside the eruv, yellow = only one sidewalk is in (tap it to see which), green = whole street is in. Adds the Ross St caution. Status is not changed.'},
   {file:'groups-2',title:'Groups 2: status pages for more eruvin',
@@ -5675,6 +5717,7 @@ function loadForEdit(editId){
   if(document.getElementById('zoneMode'))document.getElementById('zoneMode').value=e.statusMode==='tracked'?'tracked':'external';
   if(document.getElementById('zoneStatusUrl'))document.getElementById('zoneStatusUrl').value=e.statusUrl||'';
   if(document.getElementById('zoneHotline'))document.getElementById('zoneHotline').value=e.hotline||'';
+  if(document.getElementById('zoneSupervision'))document.getElementById('zoneSupervision').value=e.supervision||'';
   if(document.getElementById('zoneGroup'))document.getElementById('zoneGroup').value=e.group||'';
   _fillGroupList();
   document.getElementById('zoneDonate').value=e.donateUrl||'';
@@ -6032,7 +6075,7 @@ function saveZone(){
   var name=document.getElementById('zoneName').value.trim(),city=document.getElementById('zoneCity').value.trim(),status=document.getElementById('zoneStatus').value,note=document.getElementById('zoneNote').value.trim(),donateUrl=document.getElementById('zoneDonate').value.trim(),rov=(document.getElementById('zoneRov')&&document.getElementById('zoneRov').value.trim())||'',boundaryNotes=(document.getElementById('zoneBoundaryNotes')&&document.getElementById('zoneBoundaryNotes').value.trim())||'',embedUrl=(document.getElementById('zoneEmbed')&&document.getElementById('zoneEmbed').value.trim())||'';
   if(!name||!city){toast('Enter zone name and city','err');return;}
   var _v=function(id){var el=document.getElementById(id);return el?el.value.trim():'';};
-  var stExtra={statusMode:_v('zoneMode')==='tracked'?'tracked':'external',statusUrl:_v('zoneStatusUrl'),hotline:_v('zoneHotline'),group:_v('zoneGroup')};
+  var stExtra={statusMode:_v('zoneMode')==='tracked'?'tracked':'external',statusUrl:_v('zoneStatusUrl'),hotline:_v('zoneHotline'),group:_v('zoneGroup'),supervision:_v('zoneSupervision')};
   var _prev=S.editTargetId&&S.eruvin.find(function(x){return x.id===S.editTargetId;});
   if(!_prev||_prev.status!==status){stExtra.statusAt=new Date().toISOString();}
   var feats=Draw.getAll().features,main=feats.find(function(f){return f.properties.isExcl!=='1';});
@@ -6598,6 +6641,23 @@ window._db = {
 
 // Back button support
 window.addEventListener('popstate',function(e){
+  // Eiruv and city views live in the address bar: replay the one we came back to.
+  var parts=location.pathname.split('/').filter(Boolean).map(function(x){try{return decodeURIComponent(x);}catch(_){return x;}});
+  _popNav=true;
+  try{
+    var closeOpen=function(){
+      document.querySelectorAll('[id^="detail-"]').forEach(function(d){
+        if(d.style.display!=='none'&&d.innerHTML.length>10){try{toggleEruvDetail(d.id.slice(7));}catch(_){}}
+      });
+    };
+    if(parts[0]==='eruv'&&parts[1]){
+      var sl=_zoneSlugs(),z=sl.bySlug[_slug(parts[1])]||S.eruvin.find(function(x){return x.id===parts[1];});
+      if(z){closeOpen();openZoneDetail(z.id);return;}
+    }
+    if(parts[0]==='city'&&parts[1]){closeOpen();openCityLink(parts[1]);return;}
+    closeOpen();
+    if(S.cityFilter){S.cityFilter=null;try{renderEruvList();}catch(_){}}
+  }finally{setTimeout(function(){_popNav=false;},1500);}
   var tab=(e.state&&e.state.tab)||new URLSearchParams(location.search).get('tab')||'status';
   var tabs=document.querySelectorAll('.s-tab');
   for(var i=0;i<tabs.length;i++){
@@ -6624,7 +6684,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1219.2102</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1219.2112</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
