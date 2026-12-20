@@ -945,7 +945,8 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
       <span class="draw-mode-badge" id="drawModeBadge">Draw</span>
     </div>
     <div class="draw-acts">
-      
+      <button class="hbtn hbtn-ghost" onclick="traceImagePick()" title="Put a PDF or picture of an eiruv map under the map, line it up with the streets, and trace the boundary" style="font-size:.76rem;padding:5px 12px">\ud83d\uddbc Trace a map image</button>
+      <input type="file" id="traceFile" accept="image/*,application/pdf" style="display:none" onchange="traceImageLoad(this.files[0]);this.value=''">
       <button class="hbtn hbtn-ghost" onclick="closeDraw()" style="font-size:.76rem;padding:5px 12px;opacity:.65;">Cancel</button>
       <button class="hbtn hbtn-gold" onclick="saveZone()" id="saveZoneBtn" style="font-size:.76rem;padding:5px 16px;opacity:.4;pointer-events:none;">Save Zone</button>
     </div>
@@ -1286,7 +1287,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1219.2116]');
+console.log('[MyEiruv build v1219.2119]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -4706,7 +4707,94 @@ function openDraw(mode,editId){
   _setDrawStep(1);
   setTimeout(function(){initDrawMap(mode,editId);},80);
 }
+/* ── Trace a map image: put a PDF/picture under the editor, line it up, trace over it ── */
+var _trace={url:null,corners:null,markers:[],panel:null,locked:false,aspect:1};
+function traceImagePick(){document.getElementById('traceFile').click();}
+function _traceSrc(){return {type:'image',url:_trace.url,coordinates:_trace.corners};}
+function traceImageLoad(file){
+  if(!file||!drawMap)return;
+  var done=function(url,w,h){
+    _trace.url=url;_trace.aspect=w/h;
+    var b=drawMap.getBounds(),c=drawMap.getCenter(),cv=drawMap.getCanvas();
+    // fit about 80% of the view, keeping the picture's shape on screen
+    var vw=cv.clientWidth*0.8,vh=cv.clientHeight*0.8,pw=vw,ph=vw/_trace.aspect;if(ph>vh){ph=vh;pw=vh*_trace.aspect;}
+    var cp=drawMap.project(c);
+    var tl=drawMap.unproject([cp.x-pw/2,cp.y-ph/2]),br=drawMap.unproject([cp.x+pw/2,cp.y+ph/2]);
+    _trace.corners=[[tl.lng,tl.lat],[br.lng,tl.lat],[br.lng,br.lat],[tl.lng,br.lat]];
+    traceRemove(true);
+    var before=(drawMap.getStyle().layers||[]).find(function(l){return /^gl-draw/.test(l.id);});
+    drawMap.addSource('trace-img',_traceSrc());
+    drawMap.addLayer({id:'trace-img',type:'raster',source:'trace-img',paint:{'raster-opacity':0.55,'raster-fade-duration':0}},before?before.id:undefined);
+    _traceHandles();_tracePanel();
+    toast('Drag the corners (or the middle) until the streets line up, then trace the red line','ok');
+  };
+  if(/pdf/i.test(file.type)||/\.pdf$/i.test(file.name)){
+    toast('Reading the PDF\u2026','ok');
+    var go=function(){
+      var rd=new FileReader();
+      rd.onload=function(){
+        window.pdfjsLib.getDocument({data:new Uint8Array(rd.result)}).promise.then(function(pdf){return pdf.getPage(1);}).then(function(pg){
+          var vp=pg.getViewport({scale:3}),cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
+          return pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise.then(function(){done(cv.toDataURL('image/jpeg',0.85),cv.width,cv.height);});
+        }).catch(function(){toast('Could not read that PDF \u2014 try a picture (PNG/JPG) of the map','err');});
+      };
+      rd.readAsArrayBuffer(file);
+    };
+    if(window.pdfjsLib)go();
+    else{var sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      sc.onload=function(){window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';go();};
+      sc.onerror=function(){toast('Could not load the PDF reader','err');};document.head.appendChild(sc);}
+    return;
+  }
+  var rd=new FileReader();
+  rd.onload=function(){var im=new Image();im.onload=function(){done(rd.result,im.width,im.height);};im.src=rd.result;};
+  rd.readAsDataURL(file);
+}
+function _traceUpdate(){var src=drawMap.getSource('trace-img');if(src)src.setCoordinates(_trace.corners);}
+function _traceHandles(){
+  _trace.markers.forEach(function(m){m.remove();});_trace.markers=[];
+  if(_trace.locked)return;
+  var mk=function(html,ll,onDrag){
+    var el=document.createElement('div');el.innerHTML=html;el.style.cursor='move';
+    var m=new mapboxgl.Marker({element:el,draggable:true}).setLngLat(ll).addTo(drawMap);
+    m.on('drag',function(){onDrag(m.getLngLat());});_trace.markers.push(m);return m;
+  };
+  var sq='<div style="width:14px;height:14px;background:#fff;border:2px solid #c0392b;border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.3)"></div>';
+  var cornerMarkers=[];
+  _trace.corners.forEach(function(c,i){
+    cornerMarkers.push(mk(sq,c,function(ll){_trace.corners[i]=[ll.lng,ll.lat];_traceUpdate();_traceCenterMk&&_traceCenterMk.setLngLat(_traceMid());}));
+  });
+  var last=null;
+  var _traceCenterMk=mk('<div style="width:26px;height:26px;border-radius:50%;background:rgba(192,57,43,.85);color:#fff;font-size:15px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.35)">\u2725</div>',_traceMid(),function(ll){
+    var mid=last||_traceMid(),dx=ll.lng-mid[0],dy=ll.lat-mid[1];
+    _trace.corners=_trace.corners.map(function(c){return [c[0]+dx,c[1]+dy];});last=[ll.lng,ll.lat];
+    _traceUpdate();cornerMarkers.forEach(function(m,i){m.setLngLat(_trace.corners[i]);});
+  });
+  _traceCenterMk.on('dragstart',function(){last=_traceMid();});
+}
+function _traceMid(){var c=_trace.corners;return [(c[0][0]+c[2][0])/2,(c[0][1]+c[2][1])/2];}
+function _tracePanel(){
+  if(_trace.panel)_trace.panel.remove();
+  var p=document.createElement('div');_trace.panel=p;
+  p.style.cssText='position:absolute;left:12px;bottom:46px;z-index:30;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.25);padding:9px 11px;font-size:.76rem;width:230px';
+  p.innerHTML='<div style="font-weight:700;margin-bottom:5px">\ud83d\uddbc Map image</div>'
+    +'<label style="display:flex;align-items:center;gap:6px">See-through <input type="range" min="10" max="100" value="55" style="flex:1" oninput="drawMap.setPaintProperty(\'trace-img\',\'raster-opacity\',this.value/100)"></label>'
+    +'<div style="display:flex;gap:6px;margin-top:7px"><button class="ct-act" style="flex:1;background:#e9eef8;color:#3c5384" id="traceLockBtn" onclick="traceLock()">\ud83d\udd12 Lock in place</button>'
+    +'<button class="ct-act" style="background:#fdecec;color:#8a1f1f" onclick="traceRemove()">Remove</button></div>'
+    +'<div style="color:#777;margin-top:6px;line-height:1.35">Line up 2\u20133 streets you recognize, lock it, then click along the red eiruv line.</div>';
+  document.getElementById('drawOverlay').appendChild(p);
+}
+function traceLock(){
+  _trace.locked=!_trace.locked;_traceHandles();
+  var b=document.getElementById('traceLockBtn');if(b)b.textContent=_trace.locked?'\ud83d\udd13 Move again':'\ud83d\udd12 Lock in place';
+}
+function traceRemove(keep){
+  _trace.markers.forEach(function(m){m.remove();});_trace.markers=[];
+  try{if(drawMap.getLayer('trace-img'))drawMap.removeLayer('trace-img');if(drawMap.getSource('trace-img'))drawMap.removeSource('trace-img');}catch(_){}
+  if(!keep){if(_trace.panel){_trace.panel.remove();_trace.panel=null;}_trace.locked=false;}
+}
 function closeDraw(){
+  try{traceRemove();}catch(_){}
   _segMarkers.forEach(function(m){m.remove();});_segMarkers=[];
   _stopCustomDraw(true);
   document.getElementById('drawOverlay').classList.remove('on');
@@ -5472,6 +5560,8 @@ function copyZoneCheck(){
    zones to patch and zones to retire. Add an entry here when there is an update
    to run and delete it once it has been applied, so the admin page stays clean. */
 var SEED_UPDATES=[
+  {file:'passaic-clifton',title:'Passaic-Clifton: notes and status (run after you trace and save the zone)',
+   desc:'For the zone you traced from the Feb 2026 Passaic-Clifton map (its name must contain \u201cPassaic\u201d): adds the weekly status page (eruvstat.us/pceruv) and pceruv.com, and writes the map\u2019s restrictions, questionable areas, end-of-eruv points, karpef and the Bais Sholom sidewalk extension note. Status is not changed.'},
   {file:'supervision-1',title:'Rabbinic supervision (first batch)',
    desc:'Writes who certifies the eiruv on East Denver (Rabbi Shmuel Halpern) and Eugene (Rabbi Haim Jachter). Only eiruvin whose supervising rav or beis din is published by the eiruv itself. You can add others in the zone editor under \u201cRabbinic supervision\u201d.'},
   {file:'oakland-2021',title:'Oakland Eruv: November 2021 map',
@@ -5550,7 +5640,8 @@ function applySeed(file){
       chain=patches.reduce(function(c,p){
         return c.then(function(){
           var cur=have[p.id];
-          if(!cur){failed.push(p.id);say('✗ '+p.id+' — not on the site, skipped',1);return;}
+          if(!cur&&p.nameLike){var rx=new RegExp(p.nameLike,'i');cur=Object.keys(have).map(function(k){return have[k];}).find(function(z){return rx.test(z.name||'');});if(cur)p={id:cur.id,fields:p.fields,ifEmpty:p.ifEmpty,appendBoundaryNote:p.appendBoundaryNote};}
+          if(!cur){failed.push(p.id||p.nameLike);say('✗ '+p.id+' — not on the site, skipped',1);return;}
           var f=Object.assign({},p.fields||{});
           if(p.appendBoundaryNote){
             var old=cur.boundaryNotes||'';
@@ -6684,7 +6775,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1219.2116</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1219.2119</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>

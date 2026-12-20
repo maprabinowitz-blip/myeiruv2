@@ -1,0 +1,17 @@
+{
+ "label": "Passaic-Clifton notes",
+ "zones": [],
+ "patches": [
+  {
+   "nameLike": "passaic",
+   "fields": {
+    "boundaryNotes": "Passaic-Clifton Eruv map, updated Feb 2026 (pceruv.com). RESTRICTIONS: (1) You cannot carry over the train tracks behind Khal Park Avenue. (2) Carrying immediately adjacent to \"The Duck Pond\" should be avoided. QUESTIONABLE: (3) It is questionable to carry across the train tracks, including through the tunnel within the train station. The underpass on Passaic Ave poses no issues. END OF ERUV: (4) Dwasline: eruv ends immediately after Lehigh. (5) Passaic Ave runs until Allwood; the sidewalk adjacent to the cemetery is not included. (6) Main Ave: eruv ends at Delawanna. (7) Pennington and High Street: eruv ends at Paulison. SHULS ON THE BORDER: (8) Khal Bloomfield Ave, (9) Kehillas Beis Sholom. KARPEF: a large uninhabitable area that invalidates an eruv if not separated; one may not carry in a karpef (shown on the map around the cemeteries and parks). NOTE: There is an eruv extension on Passaic Ave across from Bais Sholom that includes the sidewalk adjacent to the cemetery STRICTLY between Lehigh and the crosswalk opposite Bais Sholom. This extension is not in accordance with all opinions. Consult with your Rav.",
+    "statusUrl": "https://eruvstat.us/pceruv",
+    "group": "Passaic-Clifton Eruv",
+    "statusMode": "external",
+    "source": "Passaic-Clifton Eruv map, Feb 2026 (pceruv.com), traced by MyEiruv"
+   }
+  }
+ ],
+ "retire": []
+}
