@@ -1287,7 +1287,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1221.0015]');
+console.log('[MyEiruv build v1221.0017]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -5643,6 +5643,13 @@ function _expandPatches(ps,have){   // {nameLike, all:true} = the same change on
   });
   return out;
 }
+var SEED_SKIP_CHECK=['status','note','statusMode','coords','center','adjacency','statusAt','statusSource','checkedBy'];
+function _seedsDone(){try{return JSON.parse(localStorage.getItem('myeiruv_seeds_done')||'{}');}catch(_){return {};}}
+function _markSeedDone(file){
+  var d=_seedsDone();d[file]=Date.now();try{localStorage.setItem('myeiruv_seeds_done',JSON.stringify(d));}catch(_){}
+  if(window._db&&window._db.markSeed)window._db.markSeed(file);
+  var c=document.getElementById('seedCard-'+file);if(c)c.remove();
+}
 var SEED_ZONE_FIELDS=['group','statusUrl','statusMode','supervision','hotline','statusEmailFrom','noteLines','donateUrl','statusManual'];
 var _seedJson={};
 function _seedState(u){   // 'done' | 'todo' | 'blocked' (a zone it changes isn't on the site yet)
@@ -5651,7 +5658,7 @@ function _seedState(u){   // 'done' | 'todo' | 'blocked' (a zone it changes isn'
   var todo=false,blocked=false;
   (u.zones||[]).forEach(function(z){
     var cur=have[z.id];if(!cur){todo=true;return;}
-    ['group','statusUrl','supervision','hotline','statusEmailFrom','statusMode'].forEach(function(k){if(z[k]!=null&&J(cur[k])!==J(z[k]))todo=true;});
+    ['group','statusUrl','supervision','hotline','statusEmailFrom'].forEach(function(k){if(z[k]!=null&&J(cur[k])!==J(z[k]))todo=true;});
     if((z.noteLines||[]).length>(cur.noteLines||[]).length)todo=true;
   });
   _expandPatches(u.patches,have).forEach(function(p){
@@ -5661,8 +5668,10 @@ function _seedState(u){   // 'done' | 'todo' | 'blocked' (a zone it changes isn'
     if(p.ifCoordsCount&&(cur.coords||[]).length!==p.ifCoordsCount)return;   // outline changed since: the update leaves it alone anyway
     Object.keys(p.fields||{}).forEach(function(k){
       var v=p.fields[k];
-      if(k==='coords'){if((cur.coords||[]).length!==v.length)todo=true;}
-      else if(J(cur[k])!==J(v))todo=true;
+      if(SEED_SKIP_CHECK.indexOf(k)>=0)return;   // changes every week or gets edited later: not a sign the update is missing
+      if(k==='boundaryNotes'){if((cur.boundaryNotes||'').indexOf(String(v).slice(0,40))<0)todo=true;return;}
+      if(k==='noteLines'){if((cur.noteLines||[]).length<(v||[]).length)todo=true;return;}
+      if(J(cur[k])!==J(v))todo=true;
     });
     Object.keys(p.ifEmpty||{}).forEach(function(k){var v=cur[k];if(v==null||v===''||(Array.isArray(v)&&!v.length))todo=true;});
     if(p.appendBoundaryNote&&(cur.boundaryNotes||'').indexOf(p.appendBoundaryNote)<0)todo=true;
@@ -5675,6 +5684,9 @@ function _seedState(u){   // 'done' | 'todo' | 'blocked' (a zone it changes isn'
 }
 function renderPendingSeeds(el){
   if(!el||!SEED_UPDATES.length)return;
+  var remote=window._db&&window._db.seedsApplied?window._db.seedsApplied():Promise.resolve({});
+  remote.then(function(rd){
+  var done=Object.assign({},_seedsDone(),rd||{});
   Promise.all(SEED_UPDATES.map(function(u){
     if(_seedJson[u.file])return Promise.resolve(_seedJson[u.file]);
     return fetch('/seed/'+u.file+'.json?t='+Date.now()).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
@@ -5682,6 +5694,7 @@ function renderPendingSeeds(el){
   })).then(function(js){
     var todo=[],waiting=[];
     SEED_UPDATES.forEach(function(u,i){
+      if(done[u.file])return;
       var st=js[i]?_seedState(js[i]):'todo';
       if(st==='todo')todo.push(u);else if(st==='blocked')waiting.push(u);
     });
@@ -5689,11 +5702,12 @@ function renderPendingSeeds(el){
     if(todo.length){
       html+='<span class="adm-sec">Updates to apply ('+todo.length+')</span>';
       todo.slice().reverse().forEach(function(u){   // oldest first, so updates that depend on earlier ones run in order
-        html+='<div class="acard" id="seedCard-'+u.file+'"><div class="acard-row"><div><div class="acard-nm">'+u.title+'</div><div class="acard-mt">'+u.desc+'</div></div></div><div class="act-row"><button class="act-btn ap" id="seedBtn-'+u.file+'" onclick="applySeed(\''+u.file+'\')">Apply</button></div><div id="seedLog-'+u.file+'" style="margin-top:6px;max-height:180px;overflow-y:auto"></div></div>';
+        html+='<div class="acard" id="seedCard-'+u.file+'"><div class="acard-row"><div><div class="acard-nm">'+u.title+'</div><div class="acard-mt">'+u.desc+'</div></div></div><div class="act-row"><button class="act-btn ap" id="seedBtn-'+u.file+'" onclick="applySeed(\''+u.file+'\')">Apply</button><a href="#" style="font-size:.72rem;color:var(--muted);margin-left:8px;align-self:center" onclick="_markSeedDone(\''+u.file+'\');return false">I already ran this</a></div><div id="seedLog-'+u.file+'" style="margin-top:6px;max-height:180px;overflow-y:auto"></div></div>';
       });
     }
     if(waiting.length)html+='<div style="font-size:.74rem;color:var(--muted);margin:4px 0 10px">'+waiting.length+' more update'+(waiting.length>1?'s':'')+' will show here once the zone is on the map: '+waiting.map(function(u){return _stEsc(u.title);}).join('; ')+'.</div>';
     el.innerHTML=html;
+  });
   });
 }
 function applySeed(file){
@@ -5795,7 +5809,7 @@ function applySeed(file){
       }).then(function(){
         if(btn){btn.disabled=false;btn.textContent=(failed.length?'⚠ ':'✓ ')+done+'/'+total+' done';}
         if(failed.length){toast(failed.length+' failed: '+failed.join(', '),'err');return;}
-        var card=document.getElementById('seedCard-'+file);if(card)card.remove();
+        _markSeedDone(file);
         toast('Update applied — reloading the map','ok');
         setTimeout(function(){location.reload();},2500);
       });
@@ -6654,6 +6668,12 @@ window._db = {
   async idToken() {
     try { return auth.currentUser ? await auth.currentUser.getIdToken() : ''; } catch(e) { return ''; }
   },
+  async seedsApplied() {
+    try { const s=await getDoc(doc(db,"config","seedsApplied")); return s.exists()?s.data():{}; } catch(e) { return {}; }
+  },
+  async markSeed(file) {
+    try { await setDoc(doc(db,"config","seedsApplied"), {[file]: Date.now()}, {merge:true}); return true; } catch(e) { return false; }
+  },
   async zohoStatus() {
     try { const s=await getDoc(doc(db,"config","zohoStatus")); return s.exists()?s.data():{}; } catch(e) { return null; }
   },
@@ -6879,7 +6899,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1221.0015</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1221.0017</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
