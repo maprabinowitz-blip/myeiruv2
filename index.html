@@ -1287,7 +1287,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1221.0005]');
+console.log('[MyEiruv build v1221.0015]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -5591,6 +5591,8 @@ function copyZoneCheck(){
    zones to patch and zones to retire. Add an entry here when there is an update
    to run and delete it once it has been applied, so the admin page stays clean. */
 var SEED_UPDATES=[
+  {file:'boca-cincinnati',title:'Boca Raton and Cincinnati: notes and status',desc:'Fills in every note from the two eruv maps (sections, red areas, construction exclusion), status lines and supervision. Shows up once you trace the zones and name them with \u201cBoca\u201d / \u201cCincinnati\u201d.'},
+  {file:'montreal-eruv',title:'Montreal Eruv: Outremont, De Vimy, C\u00f4te-des-Neiges',desc:'From the Montreal Eruv map: renames the three sections, puts them in one group with the hotline 514-737-8811 (call every Erev Shabbos), supervision per area, the Clark Park and extreme-weather notes, and links the three as connected.'},
   {file:'englewood-tenafly',title:'Add Englewood / Tenafly Eruv (2025 map)',desc:'From the eruv\u2019s 2025 Google map. Status by hotline (201) 568-3116 (ahavathtorah.org/eruv). Rav ha-Machshir Rabbi Chaim Jachter. Note: Englewood and Tenafly are two connected eruvin, and they connect to Teaneck.'},
   {file:'ncce-la',title:'Add North Charles (Cambridge, MA) and Los Angeles eruvin',desc:'North Charles Community Eruv from its Google map (line pieces joined into one outline; all 11 shuls/Hillels fall inside), with the Mount Auburn Hospital note. Los Angeles Community Eruv from its Google map, with RCC supervision, hotline 877-ERUV-INFO and status from laeruv.com.'},
   {file:'milwaukee-montreal',title:'Add Milwaukee (5) and Montreal (6) eruvin',
@@ -5631,6 +5633,16 @@ function _trimRepeatedTail(c){
   }
   return null;
 }
+function _expandPatches(ps,have){   // {nameLike, all:true} = the same change on every zone whose name matches
+  var out=[];
+  (ps||[]).forEach(function(p){
+    if(!(p.all&&p.nameLike)){out.push(p);return;}
+    var rx=new RegExp(p.nameLike,'i'),hit=Object.keys(have).filter(function(k){return rx.test(have[k].name||'');});
+    if(!hit.length){out.push(p);return;}
+    hit.forEach(function(k){var q=Object.assign({},p,{id:k});delete q.nameLike;delete q.all;out.push(q);});
+  });
+  return out;
+}
 var SEED_ZONE_FIELDS=['group','statusUrl','statusMode','supervision','hotline','statusEmailFrom','noteLines','donateUrl','statusManual'];
 var _seedJson={};
 function _seedState(u){   // 'done' | 'todo' | 'blocked' (a zone it changes isn't on the site yet)
@@ -5642,7 +5654,7 @@ function _seedState(u){   // 'done' | 'todo' | 'blocked' (a zone it changes isn'
     ['group','statusUrl','supervision','hotline','statusEmailFrom','statusMode'].forEach(function(k){if(z[k]!=null&&J(cur[k])!==J(z[k]))todo=true;});
     if((z.noteLines||[]).length>(cur.noteLines||[]).length)todo=true;
   });
-  (u.patches||[]).forEach(function(p){
+  _expandPatches(u.patches,have).forEach(function(p){
     var cur=have[p.id];
     if(!cur&&p.nameLike){var rx=new RegExp(p.nameLike,'i');cur=Object.keys(have).map(function(k){return have[k];}).find(function(z){return rx.test(z.name||'');});}
     if(!cur){blocked=true;return;}
@@ -5695,7 +5707,7 @@ function applySeed(file){
     .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
     .then(function(u){
       var have={};(S.eruvin||[]).forEach(function(z){have[z.id]=z;});
-      var zones=u.zones||[], patches=u.patches||[], retire=u.retire||[];
+      var zones=u.zones||[], patches=_expandPatches(u.patches,have), retire=u.retire||[];
       var total=zones.length+patches.length;
       var tick=function(){done++;if(btn)btn.textContent='Working… '+done+'/'+total;};
 
@@ -6867,7 +6879,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1221.0005</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1221.0015</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>

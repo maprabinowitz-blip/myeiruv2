@@ -203,6 +203,9 @@ export default {
     if (event.cron === ZOHO_CRON_FAST || event.cron === ZOHO_CRON_DAILY) {
       ctx.waitUntil(pollWebsites(env).catch(e => console.log('[web] poll failed:', e && e.message)));
       ctx.waitUntil(pollZoho(env, false).catch(e => console.log('[zoho] poll failed:', e && e.message)));
+      const t = new Date(event.scheduledTime || Date.now());
+      if (event.cron === ZOHO_CRON_FAST && t.getUTCDay() === 4 && THURSDAY_CHECK_HOURS.includes(t.getUTCHours()) && t.getUTCMinutes() < 15)
+        ctx.waitUntil(fridayCrossCheck(env, false, true).catch(e => console.log('[thursday-check] failed:', e && e.message)));
       return;
     }
     if (event.cron === BOUNDARY_WATCH_CRON) {
@@ -504,6 +507,7 @@ const STATUS_FRESH_DAYS = 7;
    rereads each group's newest status page / email and compares with the map.
    It never changes the map; it only flags disagreements for the admin.
    ══════════════════════════════════════════════════════════════════════════ */
+const THURSDAY_CHECK_HOURS = [23];   // 6pm ET (winter): early read; posts not up yet are not flagged
 const FRIDAY_CHECK_HOURS = [13, 16];   // UTC hours of the Friday-alerts schedule: 8am + 11am ET (winter)
 async function openaiRead(env, zones, text, label) {
   const list = zones.map(z => `${z.id} | ${z.name}`).join('\n');
@@ -530,7 +534,7 @@ Reply with JSON only: {"summary":"one sentence","items":[{"zone_id":"...","statu
   if (!r.ok || d.error) throw new Error('ChatGPT: ' + ((d.error && d.error.message) || r.status));
   return JSON.parse(d.choices[0].message.content);
 }
-async function fridayCrossCheck(env, manual) {
+async function fridayCrossCheck(env, manual, thursday) {
   if (!env.OPENAI_KEY) return {ok: false, error: 'OPENAI_KEY is not set in the worker.'};
   const token = await cronToken(env);
   if (!token) return {ok: false, error: 'The site could not sign in to its database: ' + _cronWhy};
@@ -565,6 +569,7 @@ async function fridayCrossCheck(env, manual) {
     }
     let proposals = [], summary = '', problem = '';
     if (!text) {
+      if (thursday) continue;   // many eruvin only post on Friday
       problem = 'No status post or email found this week.';
       proposals = zs.map(z => ({zoneId: z.id, zoneName: z.name, status: 'unclear', note: 'map shows: ' + shownStatus(z)}));
     } else {
@@ -587,7 +592,7 @@ async function fridayCrossCheck(env, manual) {
         const z = zs.find(x => x.id === p.zoneId), shown = shownStatus(z);
         if (p.status !== 'unclear' && shown !== 'up' && shown !== 'down' && z.statusManual !== true) {
           if (await fsPatch(env, 'zones/' + z.id, {status: p.status, note: p.note.replace(/ \(map shows [a-z]+\)$/, ''),
-              statusAt: new Date().toISOString(), statusSource: 'email', checkedBy: 'Friday check of ' + (label || 'source')}, token)) {
+              statusAt: new Date().toISOString(), statusSource: 'email', checkedBy: (thursday ? 'Thursday' : 'Friday') + ' check of ' + (label || 'source')}, token)) {
             filled++; p.applied = true;
             const k = bad.findIndex(b => b.startsWith(z.name + ':')); if (k >= 0) bad.splice(k, 1);
           }
@@ -602,8 +607,8 @@ async function fridayCrossCheck(env, manual) {
     seen[g] = sig;
     flags.push({g, problem});
     await fsCreate(env, 'statusInbox', {
-      kind: 'crosscheck', from: 'friday-check@myeiruv.org', fromName: 'Friday check (ChatGPT)',
-      subject: 'Friday check: ' + g, emailDate: new Date().toUTCString(), receivedAt: new Date().toISOString(),
+      kind: 'crosscheck', from: 'friday-check@myeiruv.org', fromName: (thursday ? 'Thursday' : 'Friday') + ' check (ChatGPT)',
+      subject: (thursday ? 'Thursday' : 'Friday') + ' check: ' + g, emailDate: new Date().toUTCString(), receivedAt: new Date().toISOString(),
       text: (label ? 'Source: ' + label + '\n\n' : '') + text.slice(0, 20000), group: g,
       summary: problem + (summary ? ' — ' + summary : ''), proposals, state: 'pending'
     }, token);
