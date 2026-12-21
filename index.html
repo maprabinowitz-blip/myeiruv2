@@ -1287,7 +1287,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1220.2356]');
+console.log('[MyEiruv build v1221.0005]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -3645,9 +3645,9 @@ function renderWeekAdmin(body){
   var loose=live.filter(function(z){return !z.group;}).length;
   var html='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">'
     +'<span class="adm-sec" style="margin:0">This week</span>'
-    +'<span style="display:flex;gap:6px;flex-wrap:wrap"><button class="ct-act" style="background:#e9eef8;color:#3c5384" onclick="zohoPoll()">↻ Check websites &amp; email now</button>'
-    +'<button class="ct-act" style="background:#eef6ee;color:#2f6b3a" onclick="fridayCheck()">✔ ChatGPT double-check</button></span></div>'
+    +'<button class="ct-act" style="background:#e9eef8;color:#3c5384" onclick="zohoPoll()">↻ Check now</button></div>'
     +'<div style="margin-bottom:12px">'+chips+'</div>'
+    +'<div id="seedPending"></div>'
     +'<span class="adm-sec">Waiting for your OK</span><div id="weekInbox"><div style="font-size:.8rem;color:var(--muted)">Loading…</div></div>'
     +'<span class="adm-sec" style="margin-top:12px">Set status by group</span>';
   groups.forEach(function(g){
@@ -3663,6 +3663,7 @@ function renderWeekAdmin(body){
   if(loose)html+='<div style="font-size:.76rem;color:var(--muted);margin-top:6px">'+loose+(loose===1?' eiruv isn’t':' eiruvin aren’t')+' in a group. Set them one by one in <a href="#" onclick="document.querySelectorAll(\'.anav\')[1].click();return false">Eiruvin</a>, or group them in <a href="#" onclick="document.querySelectorAll(\'.anav\')[2].click();return false">Sources</a>.</div>';
   body.innerHTML=html;
   renderInboxAdmin(document.getElementById('weekInbox'),{pendingOnly:true});
+  renderPendingSeeds(document.getElementById('seedPending'));
 }
 /* ── Admin: Sources (where status comes from) ── */
 function renderSourcesAdmin(body){
@@ -3696,7 +3697,7 @@ function renderEruvDir(q){
 }
 /* ── Admin: More (rarely used) ── */
 function renderMoreAdmin(body){
-  var items=[['overview','Stats, zone check & one-time updates'],['users','Users'],['contractors','Contractors'],['shuls','Shuls'],['posts','Posts'],['sms','SMS blast']];
+  var items=[['overview','Stats & zone check'],['users','Users'],['contractors','Contractors'],['shuls','Shuls'],['posts','Posts'],['sms','SMS blast']];
   body.innerHTML='<span class="adm-sec">More</span>'+items.map(function(i){
     return '<div class="acard" style="cursor:pointer;padding:12px 14px" onclick="moreOpen(\''+i[0]+'\')"><div class="acard-nm" style="display:flex;justify-content:space-between">'+i[1]+'<span style="color:var(--muted)">›</span></div></div>';}).join('');
 }
@@ -3717,12 +3718,13 @@ function renderZohoCard(){
       +'<div class="acard-mt" style="line-height:1.5">'+(st.connected?_stEsc(st.mailbox||'')+' · checked every 15 min Thu–Fri, daily otherwise'
         +(st.lastPoll?' · last check '+when(st.lastPoll)+(st.lastFound?' ('+st.lastFound+' new)':''):''):'Connect your Zoho mailbox so status emails come in automatically.')
       +(st.lastError?'<div style="color:#b91c1c">Last check failed: '+_stEsc(st.lastError)+'</div>':'')+'</div>'
+      +(st.connected?'<a href="#" style="font-size:.76rem;color:var(--blue);display:inline-block;margin-top:6px" onclick="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\';return false">Reconnect Zoho\u2026</a>':'')
+      +'<div style="display:'+(st.connected?'none':'block')+'">'
       +'<div class="acard-mt" style="margin-top:8px">Scope to use when generating the code: <code style="user-select:all">ZohoMail.messages.ALL,ZohoMail.accounts.READ,ZohoMail.folders.READ</code></div>'
       +'<div style="display:flex;gap:6px;margin-top:8px">'
       +'<input class="fi" id="zohoCode" placeholder="Paste the code from Zoho (Self Client → Generate Code)" style="flex:1">'
       +'<button class="btn btn-navy" onclick="zohoConnect()">'+(st.connected?'Reconnect':'Connect')+'</button>'
-      +'<button class="ct-act" style="background:#e9eef8;color:#3c5384" onclick="zohoPoll()">Check now</button>'
-      +'</div></div>';
+      +'</div></div></div>';
   });
 }
 function _zohoCall(action,extra){
@@ -4002,14 +4004,6 @@ function renderAdmin(sec){
     if(pend.length){html+='<span class="adm-sec">Pending Applications</span>';pend.forEach(function(u){html+='<div class="acard"><div class="acard-row"><div><div class="acard-nm">'+u.name+'</div><div class="acard-mt">'+u.email+'</div></div><span class="badge b-rv">Pending</span></div><div class="act-row"><button class="act-btn ap" onclick="approveC(\''+u.email+'\')">Approve</button><button class="act-btn ar" onclick="rejectC(\''+u.email+'\')">Reject</button></div></div>';});}
     html+='<span class="adm-sec" style="margin-top:10px">Zone check</span>';
     html+='<div class="acard"><div class="acard-row"><div><div class="acard-nm">Check all zones</div><div class="acard-mt">Looks at every zone on the site for outlines that cross themselves, repeated points, misplaced exclusions, broken links and zones entered twice. Changes nothing.</div></div></div><div class="act-row"><button class="act-btn ap" onclick="checkZones()">Check all zones</button><button class="act-btn ao" id="zoneCheckCopy" style="display:none" onclick="copyZoneCheck()">Copy report</button><button class="act-btn ao" id="zoneCheckData" style="display:none" onclick="copyZoneData()">Copy faulty outlines</button></div><pre id="zoneCheckOut" style="display:none;margin-top:8px;max-height:260px;overflow:auto;font-size:.68rem;line-height:1.45;white-space:pre-wrap;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:8px 10px;font-family:ui-monospace,Menlo,Consolas,monospace"></pre></div>';
-    if(SEED_UPDATES.length){
-      html+='<span class="adm-sec" style="margin-top:10px">Updates to apply</span>';
-      SEED_UPDATES.forEach(function(u){
-        html+='<div class="acard"><div class="acard-row"><div><div class="acard-nm">'+u.title+'</div><div class="acard-mt">'+u.desc+'</div></div></div><div class="act-row"><button class="act-btn ao" id="seedBtn-'+u.file+'" onclick="applySeed(\''+u.file+'\')">Apply update</button></div><div id="seedLog-'+u.file+'" style="margin-top:6px;max-height:180px;overflow-y:auto"></div></div>';
-      });
-    }
-    html+='<span class="adm-sec" style="margin-top:10px">Quick Status</span>';
-    S.eruvin.forEach(function(e){var bc={up:'b-up',review:'b-rv',down:'b-dn'}[e.status];html+='<div class="acard"><div class="acard-row"><div><div class="acard-nm">'+e.name+'</div><div class="acard-mt">'+e.city+'</div></div><span class="badge '+bc+'">'+e.status+'</span></div><div class="act-row"><button class="act-btn ag" onclick="admStatus(\''+e.id+'\',\'up\')">Up</button><button class="act-btn ao" onclick="admStatus(\''+e.id+'\',\'review\')">Review</button><button class="act-btn ar" onclick="admStatus(\''+e.id+'\',\'down\')">Down</button></div></div>';});
     body.innerHTML=html;
   }else if(sec==='eruvin'){
     var html='<div style="display:flex;gap:6px;margin-bottom:10px"><button class="btn btn-navy" style="flex:1" onclick="closeAdmin();openDraw(\'draw\')">\u2795 Create zone</button><button class="btn" style="flex:1;border:1px solid var(--border);background:#fff" onclick="closeAdmin();openZonePicker()">\u270f\ufe0f Edit a zone on the map</button></div>'
@@ -4022,7 +4016,7 @@ function renderAdmin(sec){
       var ctDisplay=contractors.length
         ?contractors.map(function(c){return '<span style="font-size:.68rem;color:var(--muted);margin-right:4px">👷 '+c+'<button onclick="adminRemoveContractor(\''+e.id+'\',\''+c+'\')" style="border:none;background:none;color:#c0284a;cursor:pointer;margin-left:2px;font-size:.75rem">✕</button></span>';}).join('')
         :'';
-      html+='<div class="acard"><div class="acard-row"><div><div class="acard-nm">'+e.name+'</div><div class="acard-mt">'+e.city+'</div>'+(ctDisplay?'<div style="margin-top:3px">'+ctDisplay+'</div>':'')+'</div><span class="badge '+bc+'">'+e.status+'</span></div><div class="act-row"><button class="act-btn ap" onclick="flyTo(['+e.center+'],\''+e.name+'\');closeAdmin()">View</button><button class="act-btn ao" onclick="closeAdmin();openDraw(\'edit\',\''+e.id+'\')">Edit</button>'+assignBtn+'<button class="act-btn ao" onclick="adminShowHistory(\''+e.id+'\',\''+e.name+'\')">History</button><button class="act-btn ao" onclick="adminSetSchedule(\''+e.id+'\',\''+e.name+'\')">Schedule</button><button class="act-btn ar" onclick="admDel(\''+e.id+'\')">Delete</button></div></div>';
+      html+='<div class="acard"><div class="acard-row"><div><div class="acard-nm">'+e.name+'</div><div class="acard-mt">'+e.city+'</div>'+(ctDisplay?'<div style="margin-top:3px">'+ctDisplay+'</div>':'')+'</div><span class="badge '+bc+'">'+e.status+'</span></div><div class="act-row"><button class="act-btn ap" onclick="flyTo(['+e.center+'],\''+e.name+'\');closeAdmin()">View</button><button class="act-btn ao" onclick="closeAdmin();openDraw(\'edit\',\''+e.id+'\')">Edit</button><button class="act-btn ao" onclick="this.style.display=\'none\';this.nextElementSibling.style.display=\'contents\'">More \u25be</button><span style="display:none">'+assignBtn+'<button class="act-btn ao" onclick="adminShowHistory(\''+e.id+'\',\''+e.name+'\')">History</button><button class="act-btn ao" onclick="adminSetSchedule(\''+e.id+'\',\''+e.name+'\')">Schedule</button><button class="act-btn ar" onclick="admDel(\''+e.id+'\')">Delete</button></span></div></div>';
     });
     body.innerHTML=html;
   }else if(sec==='users'){
@@ -5637,6 +5631,59 @@ function _trimRepeatedTail(c){
   }
   return null;
 }
+var SEED_ZONE_FIELDS=['group','statusUrl','statusMode','supervision','hotline','statusEmailFrom','noteLines','donateUrl','statusManual'];
+var _seedJson={};
+function _seedState(u){   // 'done' | 'todo' | 'blocked' (a zone it changes isn't on the site yet)
+  var have={};(S.eruvin||[]).forEach(function(z){if(!z._deleted)have[z.id]=z;});
+  var J=function(v){return JSON.stringify(v==null?'':v);};
+  var todo=false,blocked=false;
+  (u.zones||[]).forEach(function(z){
+    var cur=have[z.id];if(!cur){todo=true;return;}
+    ['group','statusUrl','supervision','hotline','statusEmailFrom','statusMode'].forEach(function(k){if(z[k]!=null&&J(cur[k])!==J(z[k]))todo=true;});
+    if((z.noteLines||[]).length>(cur.noteLines||[]).length)todo=true;
+  });
+  (u.patches||[]).forEach(function(p){
+    var cur=have[p.id];
+    if(!cur&&p.nameLike){var rx=new RegExp(p.nameLike,'i');cur=Object.keys(have).map(function(k){return have[k];}).find(function(z){return rx.test(z.name||'');});}
+    if(!cur){blocked=true;return;}
+    if(p.ifCoordsCount&&(cur.coords||[]).length!==p.ifCoordsCount)return;   // outline changed since: the update leaves it alone anyway
+    Object.keys(p.fields||{}).forEach(function(k){
+      var v=p.fields[k];
+      if(k==='coords'){if((cur.coords||[]).length!==v.length)todo=true;}
+      else if(J(cur[k])!==J(v))todo=true;
+    });
+    Object.keys(p.ifEmpty||{}).forEach(function(k){var v=cur[k];if(v==null||v===''||(Array.isArray(v)&&!v.length))todo=true;});
+    if(p.appendBoundaryNote&&(cur.boundaryNotes||'').indexOf(p.appendBoundaryNote)<0)todo=true;
+    (p.addExclusions||[]).forEach(function(n){if(!(cur.exclusions||[]).some(function(x){return x.id===n.id;}))todo=true;});
+    (p.removeLinks||[]).forEach(function(id){if((cur.adjacency||[]).some(function(a){return a.id===id;}))todo=true;});
+    if(p.trimRepeatedTail&&_trimRepeatedTail(cur.coords||[]))todo=true;
+  });
+  (u.retire||[]).forEach(function(id){if(have[id])todo=true;});
+  return todo?'todo':blocked?'blocked':'done';
+}
+function renderPendingSeeds(el){
+  if(!el||!SEED_UPDATES.length)return;
+  Promise.all(SEED_UPDATES.map(function(u){
+    if(_seedJson[u.file])return Promise.resolve(_seedJson[u.file]);
+    return fetch('/seed/'+u.file+'.json?t='+Date.now()).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
+      .then(function(j){if(j)_seedJson[u.file]=j;return j;});
+  })).then(function(js){
+    var todo=[],waiting=[];
+    SEED_UPDATES.forEach(function(u,i){
+      var st=js[i]?_seedState(js[i]):'todo';
+      if(st==='todo')todo.push(u);else if(st==='blocked')waiting.push(u);
+    });
+    var html='';
+    if(todo.length){
+      html+='<span class="adm-sec">Updates to apply ('+todo.length+')</span>';
+      todo.slice().reverse().forEach(function(u){   // oldest first, so updates that depend on earlier ones run in order
+        html+='<div class="acard" id="seedCard-'+u.file+'"><div class="acard-row"><div><div class="acard-nm">'+u.title+'</div><div class="acard-mt">'+u.desc+'</div></div></div><div class="act-row"><button class="act-btn ap" id="seedBtn-'+u.file+'" onclick="applySeed(\''+u.file+'\')">Apply</button></div><div id="seedLog-'+u.file+'" style="margin-top:6px;max-height:180px;overflow-y:auto"></div></div>';
+      });
+    }
+    if(waiting.length)html+='<div style="font-size:.74rem;color:var(--muted);margin:4px 0 10px">'+waiting.length+' more update'+(waiting.length>1?'s':'')+' will show here once the zone is on the map: '+waiting.map(function(u){return _stEsc(u.title);}).join('; ')+'.</div>';
+    el.innerHTML=html;
+  });
+}
 function applySeed(file){
   if(!window._db){toast('Not connected','err');return;}
   var btn=document.getElementById('seedBtn-'+file), log=document.getElementById('seedLog-'+file);
@@ -5667,10 +5714,9 @@ function applySeed(file){
                  _deleted:false,_deletedAt:null,
                  boundaryNotes:z.boundaryNotes||'',exclusions:z.exclusions||[],
                  source:z.source||'',lastChecked:new Date().toLocaleDateString()};
-          if(z.hotline)f.hotline=z.hotline;
-          if(z.donateUrl)f.donateUrl=z.donateUrl;
+          SEED_ZONE_FIELDS.forEach(function(k){if(z[k]!=null&&z[k]!=='')f[k]=z[k];});
           if(!have[z.id]){   // first time only: a re-run must not reset status or anything edited since
-            f.status='review';f.note='';f.owner='';f.contractorEmail='';f.contractors=[];f.adjacency=[];f.segNotes={};
+            f.status=z.status||'review';f.note='';f.owner='';f.contractorEmail='';f.contractors=[];f.adjacency=[];f.segNotes={};
           }
           // links to neighbouring zones: fill them in unless an admin has already set some
           if(z.adjacency&&!((have[z.id]||{}).adjacency||[]).length)f.adjacency=z.adjacency;
@@ -5737,6 +5783,7 @@ function applySeed(file){
       }).then(function(){
         if(btn){btn.disabled=false;btn.textContent=(failed.length?'⚠ ':'✓ ')+done+'/'+total+' done';}
         if(failed.length){toast(failed.length+' failed: '+failed.join(', '),'err');return;}
+        var card=document.getElementById('seedCard-'+file);if(card)card.remove();
         toast('Update applied — reloading the map','ok');
         setTimeout(function(){location.reload();},2500);
       });
@@ -6820,7 +6867,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1220.2356</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1221.0005</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
