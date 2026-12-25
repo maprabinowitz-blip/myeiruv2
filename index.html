@@ -5616,6 +5616,7 @@ function copyZoneCheck(){
    to run and delete it once it has been applied, so the admin page stays clean. */
 var SEED_UPDATES=[
   {file:'eruvstat-batch-1',title:'Add 6 eruvin: Passaic-Clifton, Lakeview (Chicago), Skokie, Cherry Hill West, Main Line (Wynnewood), VSL (Montreal)',desc:'From the eruv maps on eruvstat.us, with every note on each map (out-of-eruv spots, crossovers, caution corners, karpef, train tracks, water areas). Status: Passaic-Clifton, Lakeview and Skokie read from eruvstat; Cherry Hill by hotline. Passaic-Clifton includes all the Feb 2026 printed-map notes.'},
+  {file:'eruvstat-notes-2',title:'Clearer notes for the 6 eruvstat eruvin',desc:'Run after the one above. Rewrites the notes for Passaic-Clifton, Lakeview, Skokie, Cherry Hill West, Main Line and VSL as short bullet lists (Skokie: DoubleTree walking route, Golf Rd, crossovers to Peterson Park; Cherry Hill: border spots, water areas, Rabbi Gore). Fixes some colours: streets where only one side is out now show yellow instead of red.'},
   {file:'paramus-map',title:'Paramus: outline and notes from the eruv map',desc:'Replaces the Paramus outline with the eruv\u2019s own Google map, and adds the notes: stay on the curb closest to the eruv on border streets, the edge shared with Teaneck, and the green light at KAJ.'},
   {file:'crown-heights-2024',title:'Crown Heights: the 2024 eiruv (Crown Heights / East Flatbush / Brownsville)',desc:'Replaces the Crown Heights outline with the current eiruv from crownheightseruv.com (the 2016 Kol Israel eruv is no longer in service). Status read weekly from their site, hotline 929-568-7834, supervision and notes.'},
   {file:'boca-cincinnati',title:'Boca Raton and Cincinnati: notes and status',desc:'Fills in every note from the two eruv maps (sections, red areas, construction exclusion), status lines and supervision. Shows up once you trace the zones and name them with \u201cBoca\u201d / \u201cCincinnati\u201d.'},
@@ -5694,7 +5695,7 @@ function _seedState(u){   // 'done' | 'todo' | 'blocked' (a zone it changes isn'
     Object.keys(p.fields||{}).forEach(function(k){
       var v=p.fields[k];
       if(SEED_SKIP_CHECK.indexOf(k)>=0)return;   // changes every week or gets edited later: not a sign the update is missing
-      if(k==='boundaryNotes'){if((cur.boundaryNotes||'').indexOf(String(v).slice(0,40))<0)todo=true;return;}
+      if(k==='boundaryNotes'){var bn=cur.boundaryNotes||'';if(bn.indexOf(String(v).slice(0,40))<0||bn.indexOf(String(v).slice(-40))<0)todo=true;return;}
       if(k==='noteLines'){if((cur.noteLines||[]).length<(v||[]).length)todo=true;return;}
       if(J(cur[k])!==J(v))todo=true;
     });
