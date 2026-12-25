@@ -1299,7 +1299,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1224.2117]');
+console.log('[MyEiruv build v1225.0117]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -5604,6 +5604,7 @@ function copyZoneCheck(){
    zones to patch and zones to retire. Add an entry here when there is an update
    to run and delete it once it has been applied, so the admin page stays clean. */
 var SEED_UPDATES=[
+  {file:'eruvstat-batch-1',title:'Add 6 eruvin: Passaic-Clifton, Lakeview (Chicago), Skokie, Cherry Hill West, Main Line (Wynnewood), VSL (Montreal)',desc:'From the eruv maps on eruvstat.us, with every note on each map (out-of-eruv spots, crossovers, caution corners, karpef, train tracks, water areas). Status: Passaic-Clifton, Lakeview and Skokie read from eruvstat; Cherry Hill by hotline. Passaic-Clifton includes all the Feb 2026 printed-map notes.'},
   {file:'paramus-map',title:'Paramus: outline and notes from the eruv map',desc:'Replaces the Paramus outline with the eruv\u2019s own Google map, and adds the notes: stay on the curb closest to the eruv on border streets, the edge shared with Teaneck, and the green light at KAJ.'},
   {file:'crown-heights-2024',title:'Crown Heights: the 2024 eiruv (Crown Heights / East Flatbush / Brownsville)',desc:'Replaces the Crown Heights outline with the current eiruv from crownheightseruv.com (the 2016 Kol Israel eruv is no longer in service). Status read weekly from their site, hotline 929-568-7834, supervision and notes.'},
   {file:'boca-cincinnati',title:'Boca Raton and Cincinnati: notes and status',desc:'Fills in every note from the two eruv maps (sections, red areas, construction exclusion), status lines and supervision. Shows up once you trace the zones and name them with \u201cBoca\u201d / \u201cCincinnati\u201d.'},
@@ -5616,7 +5617,6 @@ var SEED_UPDATES=[
    desc:'Adds the Eiruv Mehudar boundary from its March 2022 Google map (east Lakewood), with its status line (text @eiruvc to 81010, phone 641-715-3800 ext. 20438#) and contact email. Shown as \u201cCheck with the eiruv\u201d and marked not yet confirmed by the mashgichim.'},
   {file:'teaneck',title:'Teaneck: notes (run after you trace and save the zone)',
    desc:'For the zone you traced from tberuv.org (its name must contain \u201cTeaneck\u201d): writes the eruv\u2019s own rules \u2014 two connected eruvin with five crossovers, border streets generally not permitted, Route 4 crossovers need care, ask your Rav about border streets and crossovers. Status is not changed.'},
-  {file:'passaic-clifton',title:'Passaic-Clifton: notes and status (run after you trace and save the zone)',
    desc:'For the zone you traced from the Feb 2026 Passaic-Clifton map (its name must contain \u201cPassaic\u201d): adds the weekly status page (eruvstat.us/pceruv) and pceruv.com, and writes the map\u2019s restrictions, questionable areas, end-of-eruv points, karpef and the Bais Sholom sidewalk extension note. Status is not changed.'},
   {file:'supervision-1',title:'Rabbinic supervision (first batch)',
    desc:'Writes who certifies the eiruv on East Denver (Rabbi Shmuel Halpern) and Eugene (Rabbi Haim Jachter). Only eiruvin whose supervising rav or beis din is published by the eiruv itself. You can add others in the zone editor under \u201cRabbinic supervision\u201d.'},
@@ -6914,7 +6914,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1224.2117</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1225.0117</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
