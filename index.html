@@ -1241,6 +1241,18 @@ function confirmedText(z){
   return (z.status==='down'?'Marked down ':'Last updated ')+statusWhen(t)+(z.checkedBy?' \u00b7 '+z.checkedBy:'');
 }
 // Which rav or rabbinic body certifies this eiruv (only shown when known)
+// Ocean / Monmouth area (Lakewood, Jackson, Toms River, Howell, Manchester): maps still being checked
+var LKW_RX=/lakewood|jackson|toms river|howell|manchester|brick|eiruv mehudar/i;
+function isLakewoodArea(z){
+  if(!z)return false;
+  if(LKW_RX.test((z.city||'')+' '+(z.name||'')+' '+(z.group||'')))return true;
+  var c=z.center;return !!(c&&c[0]>-74.40&&c[0]<-74.05&&c[1]>39.90&&c[1]<40.22);
+}
+var LKW_NOTE='<strong>Dear Lakewood, Jackson, Toms River and Howell residents:</strong> we are working to have exact maps of every eiruv in the area. So far not all the maps are exact, so please do not rely on the outlines shown here. We hope to add checked weekly status soon as well. Always confirm with the eiruv and your rav.';
+function lakewoodNoticeHtml(z,small){
+  if(!isLakewoodArea(z))return '';
+  return '<div style="font-size:'+(small?'.72rem':'.78rem')+';line-height:1.45;padding:7px 9px;margin:6px 0;border-radius:8px;background:#fff8e1;border:1px solid #ffe082;color:#5d4500">\u26a0\ufe0f '+LKW_NOTE+'</div>';
+}
 function supervisionHtml(z,small){
   if(!z||!z.supervision)return '';
   return '<div class="st-sup" style="font-size:'+(small?'.74rem':'.8rem')+';margin-top:3px">\ud83d\udcdc Under the supervision of <strong>'+_stEsc(z.supervision)+'</strong></div>';
@@ -1287,7 +1299,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1224.2110]');
+console.log('[MyEiruv build v1224.2117]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -1422,7 +1434,7 @@ function showEruvPopup(e,ev){
       +'<div class="zb-main"><div class="zb-name">'+_zbEsc(z.name)+'</div>'
       +'<div class="zb-sub"><span style="color:'+col+';font-weight:600">'+lbl+'</span>'+(sub?' · '+sub:'')+'</div>'
       +(excl?'<div class="zb-warn">This spot is cut out of the eiruv (karpaf / exclusion)</div>':'')
-      +(statusSourceHtml(z,true)||'')+supervisionHtml(z,true)
+      +(statusSourceHtml(z,true)||'')+supervisionHtml(z,true)+lakewoodNoticeHtml(z,true)
       +'</div>'
       +'<button class="zb-more" data-z="'+_zbEsc(z.id)+'" onclick="hideZoneBanner();openZoneDetail(this.dataset.z)">Details</button>'
       +'</div>';
@@ -2624,7 +2636,8 @@ function renderEruvList(){
     document.getElementById('eruvList').innerHTML='<div class="list-empty">No eiruvin on MyEiruv in '+cf.name+' yet.</div>';
     return;
   }
-  document.getElementById('eruvList').innerHTML=list.map(function(e){
+  var lkwTop=cf&&(LKW_RX.test(cf.name)||list.some(isLakewoodArea))?lakewoodNoticeHtml({city:'Lakewood'}):'';
+  document.getElementById('eruvList').innerHTML=lkwTop+list.map(function(e){
     var sc=SCOL[stOf(e)]||'#ccc';
     return '<div id="wrap-'+e.id+'">'
       +'<div class="eruv-row" style="position:relative;padding-left:12px;cursor:pointer" onclick="toggleEruvDetail(this.parentElement.id.replace(\x27wrap-\x27,\x27\x27))">'
@@ -2836,7 +2849,7 @@ function showEruvDetail(id){
     // Last updated
     +(confirmedText(e)?'<div style="font-size:.7rem;color:var(--muted);margin-bottom:6px">'+_stEsc(confirmedText(e))+'</div>':'')
     +(statusExplain(e)?'<div class="st-why">'+statusExplain(e)+'</div>':'')
-    +statusSourceHtml(e)+supervisionHtml(e)
+    +lakewoodNoticeHtml(e)+statusSourceHtml(e)+supervisionHtml(e)
     // Public note
     +(e.note?'<div style="font-size:.82rem;padding:8px 10px;background:var(--bg);border-radius:8px;margin-bottom:10px;border:1px solid var(--border);line-height:1.5">'+e.note+'</div>':'')
     +(e.backupStatus&&e.backupLines&&e.backupLines.length?      '<div style="padding:8px 10px;border-radius:8px;margin-bottom:10px;font-size:.78rem;line-height:1.5;border:1px solid '+(e.backupStatus==='up'?'#b2dfdb':e.backupStatus==='down'?'#ffcdd2':'#ffe082')+';background:'+(e.backupStatus==='up'?'#f0fff8':e.backupStatus==='down'?'#fff5f5':'#fffdf0')+'">'      +'<span style="font-weight:700;color:'+(e.backupStatus==='up'?'#1a7040':e.backupStatus==='down'?'var(--red)':'#7a5800')+'">'      +(e.backupStatus==='up'?'✓':e.backupStatus==='down'?'✕':'~')+' Backup Eruv (Park Terrace): '+(e.backupStatus==='up'?'Up':e.backupStatus==='down'?'Down':'Passel')+'</span>'      +(e.backupNote?'<div style="color:var(--muted);margin-top:2px;font-size:.72rem">'+e.backupNote+'</div>':'')      +'</div>':'')
@@ -6901,7 +6914,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1224.2110</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1224.2117</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
