@@ -1215,8 +1215,16 @@ async function eruvstatList() {
 async function eruvstatStatus(url) {
   const slug = url.replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop().toLowerCase();
   const list = await eruvstatList();
-  const e = list.find(x => String(x.url || '').replace(/\/+$/, '').split('/').pop().toLowerCase() === slug || String(x.id) === slug);
-  if (!e) throw new Error('eruvstat.us has no eruv named "' + slug + '"');
+  let e = list.find(x => String(x.url || '').replace(/\/+$/, '').split('/').pop().toLowerCase() === slug || String(x.id) === slug);
+  // https://eruvstat.us/?find=words : the one eruv whose name/city has all the words (for eruvin whose page name isn't known)
+  const fm = /[?&]find=([^&#]+)/.exec(url);
+  if (!e && fm) {
+    const words = decodeURIComponent(fm[1].replace(/\+/g, ' ')).toLowerCase().split(/[\s,]+/).filter(Boolean);
+    const hits = list.filter(x => { const t = (String(x.title || '') + ' ' + (x.city || '') + ' ' + (x.state || '')).toLowerCase(); return words.every(w => t.includes(w)); });
+    if (hits.length === 1) e = hits[0];
+    else if (hits.length > 1) throw new Error('eruvstat.us has ' + hits.length + ' eruvin matching "' + words.join(' ') + '": ' + hits.slice(0, 5).map(x => x.title).join('; '));
+  }
+  if (!e) throw new Error('eruvstat.us has no eruv named "' + (fm ? decodeURIComponent(fm[1]) : slug) + '"');
   const r = await fetch(e.status_url || `https://eruvstat.us/api/v2/eruv/${e.id}/status`, {headers: {'Accept': 'application/json', 'User-Agent': 'MyEiruv.org status reader'}});
   if (!r.ok) throw new Error('eruvstat.us status ' + r.status);
   const d = await r.json();
