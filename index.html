@@ -1246,7 +1246,12 @@ var LKW_RX=/lakewood|jackson|toms river|howell|manchester|brick|eiruv mehudar/i;
 function isLakewoodArea(z){
   if(!z)return false;
   if(LKW_RX.test((z.city||'')+' '+(z.name||'')+' '+(z.group||'')))return true;
-  var c=z.center;return !!(c&&c[0]>-74.40&&c[0]<-74.05&&c[1]>39.90&&c[1]<40.22);
+  var inBox=function(c){c=c&&c.g!==undefined?[c.g,c.a]:c;return !!(c&&c[0]>-74.40&&c[0]<-74.05&&c[1]>39.90&&c[1]<40.22);};
+  if(inBox(z.center))return true;
+  // no usable center: go by the outline itself
+  var cs=z.coords||[];if(!cs.length)return false;
+  var n=0;for(var i=0;i<cs.length;i++)if(inBox(cs[i]))n++;
+  return n>cs.length/2;
 }
 function lakewoodNoticeHtml(){return '';}
 /* The standard caution shown on every eiruv's detail panel */
@@ -1254,10 +1259,11 @@ function zoneDisclaimerHtml(){
   return '<div style="font-size:.7rem;line-height:1.45;color:var(--muted);margin:10px 0 4px;padding-top:8px;border-top:1px solid var(--border)">\u26a0\ufe0f For information only. The outline on this map may not be exact and boundaries can change. Always check the weekly status with the eiruv, and confirm with the eiruv and your rav before carrying.</div>';
 }
 /* Lakewood-area maps are still being checked, so only admins see them. Eiruv Mehudar is the exception. */
-function hiddenFromPublic(z){return isLakewoodArea(z)&&!z.publicOk&&!/mehudar/i.test((z.name||'')+' '+(z.group||''));}
+function hiddenFromPublic(z){return isLakewoodArea(z)&&!z.publicOk&&!/mehudar/i.test(z.name||'');}
 function _applyPublicFilter(){
   if(!S._allEruvin||!S._pubFiltered)S._allEruvin=S.eruvin;   // the current list is the full one (an admin may have replaced it)
-  var all=S._allEruvin,adm=!!(S.user&&S.user.role==='admin');
+  // ?public=1 lets an admin see the site exactly as the public does
+  var all=S._allEruvin,adm=!!(S.user&&S.user.role==='admin')&&!/[?&]public=1/.test(location.search);
   var was=S.eruvin;
   S.eruvin=adm?all:all.filter(function(z){return !hiddenFromPublic(z);});
   S._pubFiltered=!adm;
@@ -1302,14 +1308,16 @@ function loadCustomZones(){
   // Primary source is Firestore (loaded async in the module script).
   // This runs localStorage as an offline fallback only.
   try{JSON.parse(localStorage.getItem('myeiruv_zones')||'[]').forEach(function(e){
-    if(!S.eruvin.find(function(x){return x.id===e.id;})){
-      e.exclusions=e.exclusions||[];e.adjacency=e.adjacency||[];S.eruvin.push(e);
+    var all=S._allEruvin||S.eruvin;
+    if(!all.find(function(x){return x.id===e.id;})){
+      e.exclusions=e.exclusions||[];e.adjacency=e.adjacency||[];all.push(e);
     }
   });}catch(e){}
+  S.eruvin=S._allEruvin||S.eruvin;S._pubFiltered=false;_applyPublicFilter();
 }
 
 // MAP
-console.log('[MyEiruv build v1227.1402]');
+console.log('[MyEiruv build v1227.1408]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -6941,7 +6949,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1227.1402</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1227.1408</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
