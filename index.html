@@ -1317,7 +1317,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1227.1408]');
+console.log('[MyEiruv build v1227.1425]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -5637,6 +5637,7 @@ function copyZoneCheck(){
    to run and delete it once it has been applied, so the admin page stays clean. */
 var SEED_UPDATES=[
   {file:'eruvstat-batch-1',title:'Add 6 eruvin: Passaic-Clifton, Lakeview (Chicago), Skokie, Cherry Hill West, Main Line (Wynnewood), VSL (Montreal)',desc:'From the eruv maps on eruvstat.us, with every note on each map (out-of-eruv spots, crossovers, caution corners, karpef, train tracks, water areas). Status: Passaic-Clifton, Lakeview and Skokie read from eruvstat; Cherry Hill by hotline. Passaic-Clifton includes all the Feb 2026 printed-map notes.'},
+  {file:'wcl-connected',title:'West County Line: connected eiruvin as real areas',desc:'Run after “Add West County Line Eiruv”. Turns the green lines on its map (separate eiruvin connected to it) into 8 areas linked to West County Line, so the address and route checks treat them as connected. Each shows as Under Review with “check it is up too”.'},
   {file:'cherryhill-lake',title:'Cherry Hill West: Columbia Lake ruling, rabbonim and contact',desc:'From the eruv’s May 2026 Columbia Lake summary: you may carry in the park around the lake and on nearby streets, but not in the lake or from the lake to land. Adds Rabbi Baruch Gore and the Rabbinic Board as supervision, and chwest@eruvinitiative.org.'},
   {file:'west-county-line',title:'Add West County Line Eiruv (Lakewood / Jackson); Cherry Hill status link',desc:'Adds the West County Line Eiruv from its Nov 2022 map, checked by Eiruv Services (Rabbi Zushe Rub). Shown to the public. The connected eiruvin on its map are drawn as green lines. Also sets Cherry Hill West’s status page to eruvstat.us/cherryhillwest.'},
   {file:'ncce-bridge',title:'North Charles (Cambridge): Lechmere Canal bridge note and eruvstat status',desc:'From the eruv’s reply: carrying over the Lechmere Canal bridge is fine, but not under it (shown in yellow). Weekly status now read from eruvstat.us.'},
@@ -6949,7 +6950,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1227.1408</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1227.1425</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
