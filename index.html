@@ -1241,17 +1241,27 @@ function confirmedText(z){
   return (z.status==='down'?'Marked down ':'Last updated ')+statusWhen(t)+(z.checkedBy?' \u00b7 '+z.checkedBy:'');
 }
 // Which rav or rabbinic body certifies this eiruv (only shown when known)
-// Ocean / Monmouth area (Lakewood, Jackson, Toms River, Howell, Manchester): maps still being checked
+// Ocean / Monmouth area (Lakewood, Jackson, Toms River, Howell, Manchester)
 var LKW_RX=/lakewood|jackson|toms river|howell|manchester|brick|eiruv mehudar/i;
 function isLakewoodArea(z){
   if(!z)return false;
   if(LKW_RX.test((z.city||'')+' '+(z.name||'')+' '+(z.group||'')))return true;
   var c=z.center;return !!(c&&c[0]>-74.40&&c[0]<-74.05&&c[1]>39.90&&c[1]<40.22);
 }
-var LKW_NOTE='<strong>Dear Lakewood, Jackson, Toms River and Howell residents:</strong> we are working to have exact maps of every eiruv in the area. So far not all the maps are exact, so please do not rely on the outlines shown here. We hope to add checked weekly status soon as well. Always confirm with the eiruv and your rav.';
-function lakewoodNoticeHtml(z,small){
-  if(!isLakewoodArea(z))return '';
-  return '<div style="font-size:'+(small?'.72rem':'.78rem')+';line-height:1.45;padding:7px 9px;margin:6px 0;border-radius:8px;background:#fff8e1;border:1px solid #ffe082;color:#5d4500">\u26a0\ufe0f '+LKW_NOTE+'</div>';
+function lakewoodNoticeHtml(){return '';}
+/* The standard caution shown on every eiruv's detail panel */
+function zoneDisclaimerHtml(){
+  return '<div style="font-size:.7rem;line-height:1.45;color:var(--muted);margin:10px 0 4px;padding-top:8px;border-top:1px solid var(--border)">\u26a0\ufe0f For information only. The outline on this map may not be exact and boundaries can change. Always check the weekly status with the eiruv, and confirm with the eiruv and your rav before carrying.</div>';
+}
+/* Lakewood-area maps are still being checked, so only admins see them. Eiruv Mehudar is the exception. */
+function hiddenFromPublic(z){return isLakewoodArea(z)&&!/mehudar/i.test((z.name||'')+' '+(z.group||''));}
+function _applyPublicFilter(){
+  if(!S._allEruvin||!S._pubFiltered)S._allEruvin=S.eruvin;   // the current list is the full one (an admin may have replaced it)
+  var all=S._allEruvin,adm=!!(S.user&&S.user.role==='admin');
+  var was=S.eruvin;
+  S.eruvin=adm?all:all.filter(function(z){return !hiddenFromPublic(z);});
+  S._pubFiltered=!adm;
+  if(was!==S.eruvin&&window._mapLoaded&&window._zonesLoaded&&typeof _renderAllMapData==='function'){try{_renderAllMapData();}catch(_){}}
 }
 function supervisionHtml(z,small){
   if(!z||!z.supervision)return '';
@@ -1286,7 +1296,7 @@ setInterval(refreshStatusViews,10*60*1000);
 let S={user:null,eruvin:[],shuls:[],resultEruv:null,mapFs:false,alerts:[],acData:{},acFocused:{},routeStart:null,routeEnd:null,exclMode:false,editTargetId:null,curExcl:[],curAdj:[],routeLayerId:null,exitLayerIds:[],lastCoords:null};
 const BASE_ERUVIN=[];
 var _deletedIds=(function(){try{return JSON.parse(localStorage.getItem('myeiruv_deleted')||'[]');}catch(_){return [];}}());
-S.eruvin=BASE_ERUVIN.filter(e=>!_deletedIds.includes(e.id)).map(e=>Object.assign({},e,{exclusions:[],adjacency:(e.adjacency||[]).slice()}));
+S.eruvin=BASE_ERUVIN.filter(e=>!_deletedIds.includes(e.id)).map(e=>Object.assign({},e,{exclusions:[],adjacency:(e.adjacency||[]).slice()}));S._allEruvin=S.eruvin;_applyPublicFilter();
 
 function loadCustomZones(){
   // Primary source is Firestore (loaded async in the module script).
@@ -1299,7 +1309,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1226.2316]');
+console.log('[MyEiruv build v1227.0911]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -2866,6 +2876,7 @@ function showEruvDetail(id){
     +(e.backupStatus&&e.backupLines&&e.backupLines.length?      '<div style="padding:8px 10px;border-radius:8px;margin-bottom:10px;font-size:.78rem;line-height:1.5;border:1px solid '+(e.backupStatus==='up'?'#b2dfdb':e.backupStatus==='down'?'#ffcdd2':'#ffe082')+';background:'+(e.backupStatus==='up'?'#f0fff8':e.backupStatus==='down'?'#fff5f5':'#fffdf0')+'">'      +'<span style="font-weight:700;color:'+(e.backupStatus==='up'?'#1a7040':e.backupStatus==='down'?'var(--red)':'#7a5800')+'">'      +(e.backupStatus==='up'?'✓':e.backupStatus==='down'?'✕':'~')+' Backup Eruv (Park Terrace): '+(e.backupStatus==='up'?'Up':e.backupStatus==='down'?'Down':'Passel')+'</span>'      +(e.backupNote?'<div style="color:var(--muted);margin-top:2px;font-size:.72rem">'+e.backupNote+'</div>':'')      +'</div>':'')
     // Boundary/segment notes
     +segNotesHtml
+    +zoneDisclaimerHtml()
     // Google Maps embed (if zone has embedUrl)
     // Donate
     +(e.donateUrl?'<a href="'+e.donateUrl+'" target="_blank" style="display:inline-flex;align-items:center;gap:5px;padding:6px 14px;background:#fff0f3;border:1px solid #ffb3c1;border-radius:20px;color:#c0284a;font-size:.78rem;font-weight:600;text-decoration:none;margin-bottom:12px">❤️ Support This Eiruv</a><br>':'')
@@ -3264,6 +3275,7 @@ function _applyUserUI(user){
   document.getElementById('hdrZonesBtn').style.display=(isCont&&!isAdmin)?'flex':'none';
   var brand=document.getElementById('hdrBrand');
   if(brand)brand.style.visibility=isCont?'hidden':'visible';
+  _applyPublicFilter();
 }
 function doSignOut(){
   S.user=null;S.alerts=[];
@@ -3273,6 +3285,7 @@ function doSignOut(){
   ['adminTrigger','ctDashTrigger','editZonesTrigger','drawTrigger'].forEach(function(id){var el=document.getElementById(id);if(el)el.style.display='none';});
   localStorage.removeItem('myeiruv_session');closeDrop();renderAlerts();
   var brand=document.getElementById('hdrBrand');if(brand)brand.style.visibility='visible';
+  _applyPublicFilter();
   toast('Signed out');
 }
 var dropOpen=false;
@@ -6347,7 +6360,7 @@ function refreshPage(){window.location.reload();}
 // ── Render all Firestore data onto the map ───────────────────────────────────
 function _renderAllMapData(){
   // Remove all existing eruv layers first (safe check)
-  S.eruvin.concat(BASE_ERUVIN).forEach(function(e){
+  (S._allEruvin||S.eruvin).concat(BASE_ERUVIN).forEach(function(e){
     if(map.getLayer&&map.getLayer('eruv-'+e.id+'-fill'))try{map.removeLayer('eruv-'+e.id+'-fill');}catch(_){}
     if(map.getLayer&&map.getLayer('eruv-'+e.id+'-line'))try{map.removeLayer('eruv-'+e.id+'-line');}catch(_){}
     if(map.getSource&&map.getSource('eruv-'+e.id))try{map.removeSource('eruv-'+e.id);}catch(_){}
@@ -6862,7 +6875,8 @@ window._db = {
     ]);
 
     if (zones?.length) {
-      S.eruvin = zones.filter(z => z && z.id).map(z => Object.assign({}, z, {exclusions:z.exclusions||[], adjacency:z.adjacency||[]}));
+      S._allEruvin = zones.filter(z => z && z.id).map(z => Object.assign({}, z, {exclusions:z.exclusions||[], adjacency:z.adjacency||[]}));
+      S.eruvin = S._allEruvin; S._pubFiltered = false; _applyPublicFilter();
     }
     window._fsUsers       = users       || [];
     window._fsContractors = contractors || [];
@@ -6921,12 +6935,11 @@ checkResetToken();
 <!-- Footer disclaimer -->
 <div id="site-footer" class="site-foot" role="contentinfo">
   <button class="sf-main" type="button" onclick="this.parentElement.classList.toggle('open')" aria-label="Show the full disclaimer">
-    <span class="sf-warn">⚠️ <strong>Setup in progress</strong> — boundaries are still being verified. Do not rely on this site yet.</span>
-    <span class="sf-more">For information only. MyEiruv takes no halachic or legal responsibility for any eiruv boundary, status or connection shown. Before carrying on Shabbos, please consult your rav and/or the local eiruv rav or mashgiach.</span>
+    <span class="sf-more">⚠️ <strong style="color:#e8c07a">For information only.</strong> MyEiruv takes no halachic or legal responsibility for any eiruv boundary, status or connection shown. Before carrying on Shabbos, please consult your rav and/or the local eiruv rav or mashgiach.</span>
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1226.2316</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1227.0911</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
