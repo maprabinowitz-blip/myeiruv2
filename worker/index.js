@@ -517,7 +517,9 @@ const FRIDAY_CHECK_HOURS = [13, 16];   // UTC hours of the Friday-alerts schedul
 async function openaiRead(env, zones, text, label) {
   const list = zones.map(z => `${z.id} | ${z.name}`).join('\n');
   const prompt = `You double-check eiruv status for MyEiruv. Today is ${new Date().toUTCString()}.
-For each eiruv below, say whether the message says it is UP (kosher, may carry) or DOWN (not kosher / do not carry) for THIS coming Shabbos.
+For each eiruv below, say whether the message says it is UP (kosher, may carry) or DOWN (not kosher / do not carry) for THIS coming Shabbos.${await parshaLine()}
+- "eruv checked for <parsha>" with a check mark (✅) means UP for that parsha's Shabbos.
+- "[picture ... (status picture: the eiruv is UP)]" means the page shows an UP picture; read it with any date near it.
 - If the message gives one status for the whole eiruv with no exceptions, apply it to every section.
 - A section named as an exception gets its own status.
 - If the message is for a past week, unrelated, or unclear for a section: "unclear". Never guess.
@@ -837,8 +839,10 @@ function keywordRead(mail, matched) {
   const t = (' ' + (mail.subject || '') + ' . ' + (mail.text || '').slice(0, 8000) + ' ')
     .toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ');
   const E = '(?:eiruv|eruv|eruvin|eiruvin|עירוב)';
-  const down = new RegExp(E + "[^.!\n]{0,40}\\b(?:is |are )?(?:down|not up|not kosher|pasul|possul|not in order|not to be relied|cannot be (?:used|relied))|(?:do not|don't|may not|cannot) carry|\\bno eiruv\\b|\\bno eruv\\b|עירוב (?:פסול|אינו כשר)").test(t);
-  const up = new RegExp(E + "[^.!\n]{0,40}\\b(?:is |are )?(?:up|kosher|in order|operational|good)\\b|עירוב כשר").test(t);
+  const down = new RegExp(E + "[^.!\n]{0,40}\\b(?:is |are )?(?:down|not up|not kosher|pasul|possul|not in order|not to be relied|cannot be (?:used|relied))\\b|(?:do not|don't|may not|cannot) carry|\\bno eiruv\\b|\\bno eruv\\b|עירוב (?:פסול|אינו כשר)").test(t);
+  const checkedOk = new RegExp(E + "[^.!\n]{0,15}\\bchecked\\b[^.!\n]{0,40}[\u2705\u2714\u2611]").test(t)
+    && !/\b(?:being|will be|to be|not yet|not) checked\b/.test(t);   // e.g. Crown Heights: "eruv checked for Vayechi ✅"
+  const up = checkedOk || new RegExp(E + "[^.!\n]{0,40}\\b(?:is |are )?(?:up|kosher|in order|operational|good)\\b|עירוב כשר").test(t);
   const except = /\b(?:except|excluding|other than|with the exception|but not|is down in|section[s]? \d+[^.]{0,30}down)\b/.test(t);
   let st = 'unclear', summary;
   if (up && !down && !except) { st = 'up'; summary = 'Reads as UP for the whole eiruv (simple word check, no AI). Please confirm.'; }
@@ -864,10 +868,12 @@ async function processStatusMail(env, mail, zones, token, only) {
     doc.summary = 'From a sender that is not linked to any group. If this eiruv sends weekly status emails, add this sender to its group in Admin → Groups & status.';
   } else {
     const list = matched.map(z => `${z.id} | ${z.name}${z.group ? ' (group: ' + z.group + ')' : ''}`).join('\n');
-    const prompt = `You read eiruv status messages (emails or status web pages) for MyEiruv. Today is ${new Date().toUTCString()}. Decide, for each eiruv listed below, whether this message says it is UP (kosher, may carry) or DOWN (not kosher, may not carry) for this coming Shabbos. If the status shown is clearly for a past week, use "unclear".
+    const prompt = `You read eiruv status messages (emails or status web pages) for MyEiruv. Today is ${new Date().toUTCString()}. Decide, for each eiruv listed below, whether this message says it is UP (kosher, may carry) or DOWN (not kosher, may not carry) for this coming Shabbos.${await parshaLine()} If the status shown is clearly for a past week, use "unclear".
 
 Rules:
 - "up" only if the email clearly says that eiruv/section (or the whole eiruv system it belongs to) is up/kosher for this Shabbos.
+- Many eiruvin write "eruv checked for <parsha>" with a check mark (✅). That means UP for the Shabbos of that parsha: use "up" if it is this coming Shabbos's parsha (or the Shabbos that just started), otherwise "unclear".
+- A status shown only as a picture appears as "[picture ... (status picture: the eiruv is UP)]": treat it like the same words, together with any date shown near it.
 - "down" if the email clearly says it is down, not kosher, or must not be relied on.
 - If the email gives one status for the whole eiruv and lists no exceptions, apply it to every listed section.
 - If a section is named as an exception, give it its own status.
@@ -1435,4 +1441,17 @@ async function publicZones(req, env, allow) {
   const h = new Headers(res.headers);
   h.set('Access-Control-Allow-Origin', allow || ALLOWED[0]); h.set('Vary', 'Origin');
   return new Response(res.body, {status: res.status, headers: h});
+}
+
+/* "This coming Shabbos is Parashat X": helps the reader match "checked for Vayechi" to this week. */
+let _parsha = {at: 0, line: ''};
+async function parshaLine() {
+  if (_parsha.line && Date.now() - _parsha.at < 6 * 3600e3) return _parsha.line;
+  try {
+    const r = await fetch('https://www.hebcal.com/shabbat?cfg=json&geonameid=5128581&M=on');
+    const d = await r.json();
+    const p = (d.items || []).find(i => i.category === 'parashat');
+    _parsha = {at: Date.now(), line: p ? ` This coming Shabbos (${p.date}) is ${p.title}${p.hebrew ? ' (' + p.hebrew + ')' : ''}.` : ''};
+  } catch (e) { _parsha = {at: Date.now(), line: ''}; }
+  return _parsha.line;
 }
