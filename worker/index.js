@@ -764,8 +764,21 @@ function decodeBody(body, hdr) {
     return new TextDecoder(cs.toLowerCase()).decode(bytes);
   } catch (e) { return body; }
 }
+/* Some eiruv sites show their status only as a picture (e.g. Five Towns: btn-eruvup.png).
+   Turn each picture into words from its alt text and file name so the reader can see it. */
+function imgWords(tag) {
+  const at = n => ((tag.match(new RegExp('\\b' + n + '\\s*=\\s*["\']([^"\']*)["\']', 'i')) || [])[1] || '');
+  const src = at('src'), alt = at('alt') || at('title');
+  const file = decodeURIComponent(src.split(/[?#]/)[0].split('/').pop() || '').replace(/\.(png|jpe?g|gif|svg|webp)$/i, '');
+  const words = file.replace(/[-_.]+/g, ' ').trim();
+  let hint = '';
+  if (/(e(i)?ruv|status|btn)[\s]*(is[\s]*)?(up|open|kosher|ok)\b/i.test(words + ' ' + alt.replace(/[-_]+/g, ' '))) hint = ' (status picture: the eiruv is UP)';
+  else if (/(e(i)?ruv|status|btn)[\s]*(is[\s]*)?(down|closed|pasul|out)\b/i.test(words + ' ' + alt.replace(/[-_]+/g, ' '))) hint = ' (status picture: the eiruv is DOWN)';
+  if (!alt && !hint) return ' ';
+  return ` [picture${alt ? ': ' + alt : ''}${hint}] `;
+}
 function htmlToText(h) {
-  return h.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, '\n')
+  return h.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<img\b[^>]*>/gi, imgWords).replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, '\n')
     .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"').replace(/[ \t]+/g, ' ').replace(/\n\s*\n\s*\n+/g, '\n\n').trim();
 }
