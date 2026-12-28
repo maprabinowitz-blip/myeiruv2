@@ -20,11 +20,10 @@
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#0a1628">
 <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.css">
-<link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.css">
+
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,400;0,600;0,700;1,400&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="/lib/hebcal-core-5.4.7.min.js" defer></script>
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.js"></script>
-<script src="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.js"></script>
 <style>
 :root{
   --navy:#1a2c4a;--navy2:#243858;--blue:#2563b0;--sky:#4a90d9;
@@ -4961,7 +4960,17 @@ function redrawBoundary(){
   toast('Redrawing boundary — click to place points','warn');
 }
 
+/* The drawing tool is only for admins and contractors, so it loads the first time it is opened. */
 function initDrawMap(mode,editId){
+  if(window.MapboxDraw)return _initDrawMapNow(mode,editId);
+  var B='https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw';
+  var l=document.createElement('link');l.rel='stylesheet';l.href=B+'.css';document.head.appendChild(l);
+  var sc=document.createElement('script');sc.src=B+'.js';
+  sc.onload=function(){_initDrawMapNow(mode,editId);};
+  sc.onerror=function(){toast('Could not load the drawing tool. Check your connection and try again.','err');};
+  document.head.appendChild(sc);
+}
+function _initDrawMapNow(mode,editId){
   if(!drawMap){
     drawMap=new mapboxgl.Map({container:'draw-map',style:'mapbox://styles/mapbox/light-v11',center:[-73.964,40.655],zoom:11,attributionControl:false});
     Draw=new MapboxDraw({displayControlsDefault:false,userProperties:true,styles:DRAW_STYLES});
