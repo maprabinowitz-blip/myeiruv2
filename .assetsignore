@@ -6,3 +6,6 @@ firestore.rules
 Mapbox
 OSRM:index.html
 node_modules
+site-worker.js
+wrangler.jsonc
+.github

@@ -117,7 +117,7 @@ export default {
       const {to,toName,eruvName,eruvCity,status,note,donateUrl,timestamp} = body;
       const sl = {up:'✅ Up & Kosher',review:'⚠️ Under Review',down:'❌ Down'};
       const sc = {up:'#16a05a',review:'#d97706',down:'#d03030'};
-      const db = donateUrl?`<p><a href="${donateUrl}" style="background:#c8923a;color:#fff;padding:8px 18px;border-radius:6px;text-decoration:none;font-weight:600">❤️ Support This Eruv</a></p>`:'';
+      const db = donateUrl?`<p><a href="${donateUrl}" style="background:#c8923a;color:#fff;padding:8px 18px;border-radius:6px;text-decoration:none;font-weight:600">❤️ Support This Eiruv</a></p>`:'';
       const html = `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;background:#f4f6fb;margin:0"><div style="max-width:560px;margin:32px auto;background:#fff;border-radius:12px;overflow:hidden"><div style="background:linear-gradient(135deg,#0a1628,#1a3055);padding:28px 32px"><div style="color:#fff;font-size:22px;font-weight:700">MyEiruv</div><div style="color:rgba(255,255,255,.6);font-size:12px;letter-spacing:2px;text-transform:uppercase;margin-top:4px">Eiruv Status Alert</div></div><div style="padding:28px 32px"><h2 style="color:#0f1f38;margin:0 0 4px">${eruvName}</h2><p style="color:#6b7a99;font-size:14px;margin:0 0 20px">${eruvCity||''}</p><div style="background:#f4f6fb;border-radius:10px;padding:18px 20px;border-left:4px solid ${sc[status]||'#666'}"><div style="font-size:18px;font-weight:700;color:${sc[status]||'#666'}">${sl[status]||status}</div>${note?`<p style="color:#444;font-size:14px;margin:8px 0 0;white-space:pre-line">${note}</p>`:''}</div>${timestamp?`<p style="color:#a8b4cc;font-size:12px;margin-top:12px">Updated: ${timestamp}</p>`:''}${db}<div style="margin-top:24px;padding-top:18px;border-top:1px solid #e2e7f0"><a href="https://myeiruv.org" style="color:#2563b0;font-size:13px;text-decoration:none">View on MyEiruv →</a></div></div></div></body></html>`;
       const res = await fetch('https://api.brevo.com/v3/smtp/email',{
         method:'POST', headers:{'Content-Type':'application/json','api-key':env.BREVO_KEY},
@@ -516,12 +516,12 @@ const THURSDAY_CHECK_HOURS = [23];   // 6pm ET (winter): early read; posts not u
 const FRIDAY_CHECK_HOURS = [13, 16];   // UTC hours of the Friday-alerts schedule: 8am + 11am ET (winter)
 async function openaiRead(env, zones, text, label) {
   const list = zones.map(z => `${z.id} | ${z.name}`).join('\n');
-  const prompt = `You double-check eruv status for MyEiruv. Today is ${new Date().toUTCString()}.
-For each eruv below, say whether the message says it is UP (kosher, may carry) or DOWN (not kosher / do not carry) for THIS coming Shabbos.
-- If the message gives one status for the whole eruv with no exceptions, apply it to every section.
+  const prompt = `You double-check eiruv status for MyEiruv. Today is ${new Date().toUTCString()}.
+For each eiruv below, say whether the message says it is UP (kosher, may carry) or DOWN (not kosher / do not carry) for THIS coming Shabbos.
+- If the message gives one status for the whole eiruv with no exceptions, apply it to every section.
 - A section named as an exception gets its own status.
 - If the message is for a past week, unrelated, or unclear for a section: "unclear". Never guess.
-Eruvin (id | name):
+Eiruvin (id | name):
 ${list}
 
 Source: ${label}
@@ -626,7 +626,7 @@ async function fridayCrossCheck(env, manual, thursday) {
       body: JSON.stringify({
         sender: {name: 'MyEiruv', email: 'noreply@myeiruv.org'},
         to: [{email: env.ADMIN_EMAIL || 'myeiruv@gmail.com'}],
-        subject: `Friday check: ${flags.length} eruv group(s) need a look`,
+        subject: `Friday check: ${flags.length} eiruv group(s) need a look`,
         htmlContent: `<div style="font-family:Arial,sans-serif;max-width:560px"><p>The Friday second check found:</p><ul>${flags.map(f => '<li><b>' + esc(f.g) + '</b>: ' + esc(f.problem) + '</li>').join('')}</ul><p><a href="https://myeiruv.org">Open MyEiruv → Admin → This week</a></p></div>`
       })
     }).catch(() => {});
@@ -828,7 +828,7 @@ function keywordRead(mail, matched) {
   const up = new RegExp(E + "[^.!\n]{0,40}\\b(?:is |are )?(?:up|kosher|in order|operational|good)\\b|עירוב כשר").test(t);
   const except = /\b(?:except|excluding|other than|with the exception|but not|is down in|section[s]? \d+[^.]{0,30}down)\b/.test(t);
   let st = 'unclear', summary;
-  if (up && !down && !except) { st = 'up'; summary = 'Reads as UP for the whole eruv (simple word check, no AI). Please confirm.'; }
+  if (up && !down && !except) { st = 'up'; summary = 'Reads as UP for the whole eiruv (simple word check, no AI). Please confirm.'; }
   else if (down && !up) { st = 'down'; summary = 'Reads as DOWN (simple word check, no AI). Please confirm and check which sections.'; }
   else summary = 'Mixed or unclear wording (simple word check, no AI). Open the text below and set by hand.';
   return {keyword: true, is_status_email: true, summary,
@@ -848,20 +848,20 @@ async function processStatusMail(env, mail, zones, token, only) {
   };
 
   if (!matched.length) {
-    doc.summary = 'From a sender that is not linked to any group. If this eruv sends weekly status emails, add this sender to its group in Admin → Groups & status.';
+    doc.summary = 'From a sender that is not linked to any group. If this eiruv sends weekly status emails, add this sender to its group in Admin → Groups & status.';
   } else {
     const list = matched.map(z => `${z.id} | ${z.name}${z.group ? ' (group: ' + z.group + ')' : ''}`).join('\n');
-    const prompt = `You read eruv status messages (emails or status web pages) for MyEiruv. Today is ${new Date().toUTCString()}. Decide, for each eruv listed below, whether this message says it is UP (kosher, may carry) or DOWN (not kosher, may not carry) for this coming Shabbos. If the status shown is clearly for a past week, use "unclear".
+    const prompt = `You read eiruv status messages (emails or status web pages) for MyEiruv. Today is ${new Date().toUTCString()}. Decide, for each eiruv listed below, whether this message says it is UP (kosher, may carry) or DOWN (not kosher, may not carry) for this coming Shabbos. If the status shown is clearly for a past week, use "unclear".
 
 Rules:
-- "up" only if the email clearly says that eruv/section (or the whole eruv system it belongs to) is up/kosher for this Shabbos.
+- "up" only if the email clearly says that eiruv/section (or the whole eiruv system it belongs to) is up/kosher for this Shabbos.
 - "down" if the email clearly says it is down, not kosher, or must not be relied on.
-- If the email gives one status for the whole eruv and lists no exceptions, apply it to every listed section.
+- If the email gives one status for the whole eiruv and lists no exceptions, apply it to every listed section.
 - If a section is named as an exception, give it its own status.
 - If the email does not cover a section, or is unclear, or is about something else (fundraising, events), use "unclear". Never guess.
 - Put any condition or exception for that section in "note" (short).
 
-Eruvin (id | name):
+Eiruvin (id | name):
 ${list}
 
 Email subject: ${mail.subject}
@@ -1086,7 +1086,7 @@ async function mailToStatus(env, id, folderId, group) {
   const {token, cfg, access} = await _zohoSession(env);
   const zones = (await fsListAll(env, 'zones', token)).filter(z => !z._deleted);
   const only = zones.filter(z => (z.group || z.name) === group);
-  if (!only.length) return {ok: false, error: 'No eruvin in group "' + group + '".'};
+  if (!only.length) return {ok: false, error: 'No eiruvin in group "' + group + '".'};
   const list = await zohoGet(env, `accounts/${cfg.accountId}/messages/view?${cfg.inboxId ? 'folderId=' + cfg.inboxId + '&' : ''}limit=100&sortorder=false`, access) || [];
   const m = list.find(x => String(x.messageId) === id) || {};
   const c = await zohoGet(env, `accounts/${cfg.accountId}/folders/${folderId || cfg.inboxId}/messages/${id}/content`, access);
@@ -1227,9 +1227,9 @@ async function eruvstatStatus(url) {
     const words = decodeURIComponent(fm[1].replace(/\+/g, ' ')).toLowerCase().split(/[\s,]+/).filter(Boolean);
     const hits = list.filter(x => { const t = (String(x.title || '') + ' ' + (x.city || '') + ' ' + (x.state || '')).toLowerCase(); return words.every(w => t.includes(w)); });
     if (hits.length === 1) e = hits[0];
-    else if (hits.length > 1) throw new Error('eruvstat.us has ' + hits.length + ' eruvin matching "' + words.join(' ') + '": ' + hits.slice(0, 5).map(x => x.title).join('; '));
+    else if (hits.length > 1) throw new Error('eruvstat.us has ' + hits.length + ' eiruvin matching "' + words.join(' ') + '": ' + hits.slice(0, 5).map(x => x.title).join('; '));
   }
-  if (!e) throw new Error('eruvstat.us has no eruv named "' + (fm ? decodeURIComponent(fm[1]) : slug) + '"');
+  if (!e) throw new Error('eruvstat.us has no eiruv named "' + (fm ? decodeURIComponent(fm[1]) : slug) + '"');
   const r = await fetch(e.status_url || `https://eruvstat.us/api/v2/eruv/${e.id}/status`, {headers: {'Accept': 'application/json', 'User-Agent': 'MyEiruv.org status reader'}});
   if (!r.ok) throw new Error('eruvstat.us status ' + r.status);
   const d = await r.json();

@@ -1,10 +1,16 @@
 {
   "name": "myeiruv2",
   "compatibility_date": "2026-07-23",
+  // Small worker in front of the static site: gives each /eiruv/<name> page its own
+  // title and description for search engines, and serves /sitemap.xml and /robots.txt.
+  "main": "site-worker.js",
   "assets": {
     "directory": ".",
-    // Paths with no matching file (like /eruv/five-towns or /city/lakewood-nj)
+    "binding": "ASSETS",
+    // Paths with no matching file (like /eiruv/five-towns or /city/lakewood-nj)
     // are served index.html, which opens the right eiruv or city.
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    // These go to the worker first (everything else is served straight from the files)
+    "run_worker_first": ["/eiruv/*", "/eruv/*", "/sitemap.xml", "/robots.txt"]
   }
 }

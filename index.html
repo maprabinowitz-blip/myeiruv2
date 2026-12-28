@@ -12,10 +12,10 @@
 <meta name="theme-color" content="#0f1f38">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230f1f38'/%3E%3Cpath d='M5 17 Q16 9 27 17' stroke='%23ffffff' stroke-width='2' fill='none'/%3E%3Cpath d='M5 21 Q16 13 27 21' stroke='%23aaaaaa' stroke-width='1.2' fill='none'/%3E%3Cline x1='7' y1='10' x2='7' y2='28' stroke='%234a90d9' stroke-width='2.5'/%3E%3Cline x1='25' y1='10' x2='25' y2='28' stroke='%234a90d9' stroke-width='2.5'/%3E%3Cellipse cx='4' cy='8.5' rx='3.5' ry='2' fill='%237aaace'/%3E%3Ccircle cx='7' cy='6.5' r='2.2' fill='%237aaace'/%3E%3Cpolygon points='8.5,5 11,6.5 8.5,7.2' fill='%23e8c84a'/%3E%3Ccircle cx='7.8' cy='5.8' r='0.6' fill='%230a1628'/%3E%3C/svg%3E">
-<title>MyEiruv — Live Eruv Status &amp; Maps</title>
-<meta name="description" content="Check if you're inside the eruv. Live eruv status, interactive boundary maps, Shabbos alerts, and walking routes for Jewish communities worldwide.">
-<meta property="og:title" content="MyEiruv — Live Eruv Status &amp; Maps">
-<meta property="og:description" content="Check if you're inside the eruv. Live status updates every Erev Shabbos, interactive maps, and alerts for your community.">
+<title>MyEiruv — Live Eiruv Status &amp; Maps</title>
+<meta name="description" content="Check if you're inside the eiruv. Live eiruv status, interactive boundary maps, Shabbos alerts, and walking routes for Jewish communities worldwide.">
+<meta property="og:title" content="MyEiruv — Live Eiruv Status &amp; Maps">
+<meta property="og:description" content="Check if you're inside the eiruv. Live status updates every Erev Shabbos, interactive maps, and alerts for your community.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://myeiruv.org">
 <meta property="og:image" content="https://myeiruv.org/logo.png">
@@ -1318,7 +1318,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1227.2229]');
+console.log('[MyEiruv build v1227.2234]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -1505,7 +1505,7 @@ function _zoneSlugs(){
   });
   return {byId:byId,bySlug:bySlug};
 }
-function zoneUrl(z){return location.origin+'/eruv/'+(_zoneSlugs().byId[z.id]||_slug(z.id));}
+function zoneUrl(z){return location.origin+'/eiruv/'+(_zoneSlugs().byId[z.id]||_slug(z.id));}
 var _baseTitle=document.title;
 var _popNav=false;   // true while the back/forward button is replaying a view, so it is not pushed again
 function _setPath(path,title,push){
@@ -1516,7 +1516,7 @@ function _setPath(path,title,push){
   }catch(_){}
 }
 function _homePath(){return S.cityFilter?'/city/'+S.cityFilter.slug:'/';}
-function _homeTitle(){return S.cityFilter?'Eruvin in '+S.cityFilter.name:null;}
+function _homeTitle(){return S.cityFilter?'Eiruvin in '+S.cityFilter.name:null;}
 var _deepLinkDone=false;
 // A refresh starts fresh on the main page; only opening a link (typed, shared,
 // bookmarked) goes to that eiruv or city.
@@ -1535,7 +1535,7 @@ function openDeepLink(){
   var q='';
   try{q=(new URLSearchParams(location.search).get('zone')||'').trim();}catch(_){}
   if(parts[0]==='city'&&parts[1]){_deepLinkDone=true;openCityLink(parts[1]);return;}
-  if(parts[0]==='eruv'&&parts[1])q=parts[1];
+  if((parts[0]==='eiruv'||parts[0]==='eruv')&&parts[1])q=parts[1];
   if(!q){_deepLinkDone=true;return;}
   if(!S.eruvin.length)return;          // zones not loaded yet; tried again after they are
   var want=q.toLowerCase(), sl=_zoneSlugs();
@@ -2703,7 +2703,7 @@ function toggleEruvDetail(id){
 function showEruvDetail(id){
   var e=S.eruvin.find(function(x){return x.id===id;});
   if(!e)return;
-  _setPath('/eruv/'+(_zoneSlugs().byId[e.id]||_slug(e.id)),e.name,true);
+  _setPath('/eiruv/'+(_zoneSlugs().byId[e.id]||_slug(e.id)),e.name,true);
 
   // Clear previous note markers
   (S.noteMarkers||[]).forEach(function(m){m.remove();});S.noteMarkers=[];
@@ -2756,7 +2756,7 @@ function showEruvDetail(id){
           // Label in center
           var mid=Math.floor(bl.coords.length/2);
           var lSrc=blSrc+'-label';
-          map.addSource(lSrc,{type:'geojson',data:{type:'Feature',geometry:{type:'Point',coordinates:bl.coords[mid]},properties:{label:bl.label||'Backup Eruv'}}});
+          map.addSource(lSrc,{type:'geojson',data:{type:'Feature',geometry:{type:'Point',coordinates:bl.coords[mid]},properties:{label:bl.label||'Backup Eiruv'}}});
           map.addLayer({id:lSrc+'-txt',type:'symbol',source:lSrc,layout:{'text-field':['get','label'],'text-size':11,'text-anchor':'top','text-offset':[0,0.3]},paint:{'text-color':bl.color||'#E65100','text-halo-color':'#fff','text-halo-width':2}});
         }
         S.noteMarkers=S.noteMarkers||[];
@@ -2882,7 +2882,7 @@ function showEruvDetail(id){
     +lakewoodNoticeHtml(e)+statusSourceHtml(e)+supervisionHtml(e)
     // Public note
     +(e.note?'<div style="font-size:.82rem;padding:8px 10px;background:var(--bg);border-radius:8px;margin-bottom:10px;border:1px solid var(--border);line-height:1.5">'+e.note+'</div>':'')
-    +(e.backupStatus&&e.backupLines&&e.backupLines.length?      '<div style="padding:8px 10px;border-radius:8px;margin-bottom:10px;font-size:.78rem;line-height:1.5;border:1px solid '+(e.backupStatus==='up'?'#b2dfdb':e.backupStatus==='down'?'#ffcdd2':'#ffe082')+';background:'+(e.backupStatus==='up'?'#f0fff8':e.backupStatus==='down'?'#fff5f5':'#fffdf0')+'">'      +'<span style="font-weight:700;color:'+(e.backupStatus==='up'?'#1a7040':e.backupStatus==='down'?'var(--red)':'#7a5800')+'">'      +(e.backupStatus==='up'?'✓':e.backupStatus==='down'?'✕':'~')+' Backup Eruv (Park Terrace): '+(e.backupStatus==='up'?'Up':e.backupStatus==='down'?'Down':'Passel')+'</span>'      +(e.backupNote?'<div style="color:var(--muted);margin-top:2px;font-size:.72rem">'+e.backupNote+'</div>':'')      +'</div>':'')
+    +(e.backupStatus&&e.backupLines&&e.backupLines.length?      '<div style="padding:8px 10px;border-radius:8px;margin-bottom:10px;font-size:.78rem;line-height:1.5;border:1px solid '+(e.backupStatus==='up'?'#b2dfdb':e.backupStatus==='down'?'#ffcdd2':'#ffe082')+';background:'+(e.backupStatus==='up'?'#f0fff8':e.backupStatus==='down'?'#fff5f5':'#fffdf0')+'">'      +'<span style="font-weight:700;color:'+(e.backupStatus==='up'?'#1a7040':e.backupStatus==='down'?'var(--red)':'#7a5800')+'">'      +(e.backupStatus==='up'?'✓':e.backupStatus==='down'?'✕':'~')+' Backup Eiruv (Park Terrace): '+(e.backupStatus==='up'?'Up':e.backupStatus==='down'?'Down':'Passel')+'</span>'      +(e.backupNote?'<div style="color:var(--muted);margin-top:2px;font-size:.72rem">'+e.backupNote+'</div>':'')      +'</div>':'')
     // Boundary/segment notes
     +segNotesHtml
     +zoneDisclaimerHtml()
@@ -3718,7 +3718,7 @@ function renderSourcesAdmin(body){
     +'<span class="adm-sec" style="margin-top:12px">Past status updates</span><div id="srcHist"><button class="ct-act" style="background:#f2f2f2;color:#555" onclick="renderInboxAdmin(document.getElementById(\'srcHist\'),{noCard:true})">Show history</button></div>';
   renderZohoCard();
   renderGroupsAdmin(document.getElementById('srcGroups'));
-  body.insertAdjacentHTML('beforeend','<span class="adm-sec" style="margin-top:12px">Eruv directory (eruvstat.us)</span><div id="eruvDir"><button class="ct-act" style="background:#e9eef8;color:#3c5384" onclick="loadEruvDir()">\ud83c\udf10 Show eruvin with a status page</button></div>');
+  body.insertAdjacentHTML('beforeend','<span class="adm-sec" style="margin-top:12px">Eiruv directory (eruvstat.us)</span><div id="eruvDir"><button class="ct-act" style="background:#e9eef8;color:#3c5384" onclick="loadEruvDir()">\ud83c\udf10 Show eiruvin with a status page</button></div>');
 }
 var _eruvDir=null;
 function loadEruvDir(){
@@ -3734,7 +3734,7 @@ function renderEruvDir(q){
   var ql=(q||'').toLowerCase();
   var list=_eruvDir.filter(function(e){return !ql||[e.title,e.city,e.state].join(' ').toLowerCase().indexOf(ql)>=0;})
     .sort(function(a,b){return (a.state||'').localeCompare(b.state||'')||(a.title||'').localeCompare(b.title||'');});
-  el.innerHTML='<div style="font-size:.78rem;color:var(--muted);margin-bottom:6px">'+_eruvDir.length+' eruvin post their weekly status on eruvstat.us. Ones linked on MyEiruv are marked \u2713. To link one: put its address in a group\u2019s \u201cStatus website\u201d above \u2014 the site then reads the status exactly, with no AI.</div>'
+  el.innerHTML='<div style="font-size:.78rem;color:var(--muted);margin-bottom:6px">'+_eruvDir.length+' eiruvin post their weekly status on eruvstat.us. Ones linked on MyEiruv are marked \u2713. To link one: put its address in a group\u2019s \u201cStatus website\u201d above \u2014 the site then reads the status exactly, with no AI.</div>'
     +'<input class="fi" placeholder="Search name, city or state\u2026" value="'+_stEsc(q||'')+'" oninput="renderEruvDir(this.value)" style="width:100%;margin-bottom:6px">'
     +list.map(function(e){var u=String(e.url||'').replace(/\/+$/,'');var on=have[u.toLowerCase()];
       return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:1px solid var(--border,#eee);font-size:.8rem">'
@@ -4102,7 +4102,7 @@ function renderAdmin(sec){
       +'<strong>'+subCount+'</strong> subscriber(s) with phone numbers on file.<br>'
       +'Cost: ~$'+( (subCount*0.008).toFixed(2) )+' per blast (Twilio ~$0.008/text).</div>'
       +''
-      +'<div class="fg"><label class="lbl">Eruv (optional)</label><select class="fi" id="smsEruv"><option value="">All subscribers</option>'
+      +'<div class="fg"><label class="lbl">Eiruv (optional)</label><select class="fi" id="smsEruv"><option value="">All subscribers</option>'
       +S.eruvin.map(function(e){return '<option value="'+e.id+'">'+e.name+'</option>';}).join('')
       +'</select></div>'
       +'<div class="fg"><label class="lbl">Message</label><textarea class="fi" id="smsMsg" rows="3" style="resize:vertical;min-height:70px" placeholder="e.g. ✅ Brooklyn Eiruv is UP this Shabbos Parshas Vayeira. — myeiruv.org"></textarea></div>'
@@ -4173,7 +4173,7 @@ function _mkCtZoneCard(e){
     // ── Backup eruv (if applicable) ──────────────────────────────────────
     +(e.backupLines&&e.backupLines.length
       ?'<div style="background:rgba(230,81,0,.07);border:1px solid rgba(230,81,0,.2);border-radius:7px;padding:7px 10px;margin-bottom:8px">'
-        +'<div style="font-size:.67rem;font-weight:700;color:#955010;text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px">📍 Backup Eruv</div>'
+        +'<div style="font-size:.67rem;font-weight:700;color:#955010;text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px">📍 Backup Eiruv</div>'
         +'<div style="display:flex;gap:5px">'
         +'<button class="ct-act ct-bu" data-id="'+id+'" data-st="up" style="flex:1;background:#e3f5ec;color:#1a7040">✓ Up</button>'
         +'<button class="ct-act ct-bu" data-id="'+id+'" data-st="passel" style="flex:1;background:#fff8e1;color:#7a5800">~ Passel</button>'
@@ -4211,7 +4211,7 @@ function setBackupStatus(id, status){
   e.backupStatus=status;
   var label={up:'Up',passel:'Passel',down:'Down'}[status]||status;
   var when=new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-  e.backupNote='Backup eruv: '+label+' ('+when+')';
+  e.backupNote='Backup eiruv: '+label+' ('+when+')';
   if(!e.backupHistory)e.backupHistory=[];
   e.backupHistory.unshift({status:status,by:(S.user&&S.user.name)||'Contractor',timestamp:new Date().toISOString()});
   if(e.backupHistory.length>20)e.backupHistory=e.backupHistory.slice(0,20);
@@ -4223,7 +4223,7 @@ function setBackupStatus(id, status){
       if(map.getLayer('backup-line-'+bi+'-line'))map.setPaintProperty('backup-line-'+bi+'-line','line-color',col);
     });
   }catch(_){}
-  toast('Backup eruv marked '+label,'ok');
+  toast('Backup eiruv marked '+label,'ok');
   renderCtDash();
 }
 
@@ -5165,7 +5165,7 @@ function _gmImportMid(mid){
     toast('KML received ('+kmlSize+' bytes, LS:'+hasLS+' Poly:'+hasPoly+')…','ok');
     var suggestedName='';
     var nameMatch=d.kml.match(/<name>([^<]+)<\/name>/);
-    if(nameMatch)suggestedName=nameMatch[1].replace(/\s*(eruv|eiruv)\s*/gi,'').trim()+' Eruv';
+    if(nameMatch)suggestedName=nameMatch[1].replace(/\s*(eruv|eiruv)\s*/gi,'').trim()+' Eiruv';
     // Store mid for embed URL
     window._pendingEmbedUrl='https://www.google.com/maps/d/embed?mid='+mid;
     _parseAndLoadKml(d.kml, suggestedName);
@@ -5648,35 +5648,35 @@ function copyZoneCheck(){
    zones to patch and zones to retire. Add an entry here when there is an update
    to run and delete it once it has been applied, so the admin page stays clean. */
 var SEED_UPDATES=[
-  {file:'eruvstat-batch-1',title:'Add 6 eruvin: Passaic-Clifton, Lakeview (Chicago), Skokie, Cherry Hill West, Main Line (Wynnewood), VSL (Montreal)',desc:'From the eruv maps on eruvstat.us, with every note on each map (out-of-eruv spots, crossovers, caution corners, karpef, train tracks, water areas). Status: Passaic-Clifton, Lakeview and Skokie read from eruvstat; Cherry Hill by hotline. Passaic-Clifton includes all the Feb 2026 printed-map notes.'},
+  {file:'eruvstat-batch-1',title:'Add 6 eiruvin: Passaic-Clifton, Lakeview (Chicago), Skokie, Cherry Hill West, Main Line (Wynnewood), VSL (Montreal)',desc:'From the eiruv maps on eruvstat.us, with every note on each map (out-of-eruv spots, crossovers, caution corners, karpef, train tracks, water areas). Status: Passaic-Clifton, Lakeview and Skokie read from eruvstat; Cherry Hill by hotline. Passaic-Clifton includes all the Feb 2026 printed-map notes.'},
   {file:'wcl-connected',title:'West County Line: connected eiruvin as real areas',desc:'Run after “Add West County Line Eiruv”. Turns the green lines on its map (separate eiruvin connected to it) into 8 areas linked to West County Line, so the address and route checks treat them as connected. Each shows as Under Review with “check it is up too”.'},
-  {file:'cherryhill-lake',title:'Cherry Hill West: Columbia Lake ruling, rabbonim and contact',desc:'From the eruv’s May 2026 Columbia Lake summary: you may carry in the park around the lake and on nearby streets, but not in the lake or from the lake to land. Adds Rabbi Baruch Gore and the Rabbinic Board as supervision, and chwest@eruvinitiative.org.'},
+  {file:'cherryhill-lake',title:'Cherry Hill West: Columbia Lake ruling, rabbonim and contact',desc:'From the eiruv’s May 2026 Columbia Lake summary: you may carry in the park around the lake and on nearby streets, but not in the lake or from the lake to land. Adds Rabbi Baruch Gore and the Rabbinic Board as supervision, and chwest@eruvinitiative.org.'},
   {file:'west-county-line',title:'Add West County Line Eiruv (Lakewood / Jackson); Cherry Hill status link',desc:'Adds the West County Line Eiruv from its Nov 2022 map, checked by Eiruv Services (Rabbi Zushe Rub). Shown to the public. The connected eiruvin on its map are drawn as green lines. Also sets Cherry Hill West’s status page to eruvstat.us/cherryhillwest.'},
-  {file:'ncce-bridge',title:'North Charles (Cambridge): Lechmere Canal bridge note and eruvstat status',desc:'From the eruv’s reply: carrying over the Lechmere Canal bridge is fine, but not under it (shown in yellow). Weekly status now read from eruvstat.us.'},
-  {file:'eruvstat-notes-2',title:'Clearer notes for the 6 eruvstat eruvin',desc:'Run after the one above. Rewrites the notes for Passaic-Clifton, Lakeview, Skokie, Cherry Hill West, Main Line and VSL as short bullet lists (Skokie: DoubleTree walking route, Golf Rd, crossovers to Peterson Park; Cherry Hill: border spots, water areas, Rabbi Gore). Fixes some colours: streets where only one side is out now show yellow instead of red.'},
-  {file:'paramus-map',title:'Paramus: outline and notes from the eruv map',desc:'Replaces the Paramus outline with the eruv\u2019s own Google map, and adds the notes: stay on the curb closest to the eruv on border streets, the edge shared with Teaneck, and the green light at KAJ.'},
-  {file:'crown-heights-2024',title:'Crown Heights: the 2024 eiruv (Crown Heights / East Flatbush / Brownsville)',desc:'Replaces the Crown Heights outline with the current eiruv from crownheightseruv.com (the 2016 Kol Israel eruv is no longer in service). Status read weekly from their site, hotline 929-568-7834, supervision and notes.'},
-  {file:'boca-cincinnati',title:'Boca Raton and Cincinnati: notes and status',desc:'Fills in every note from the two eruv maps (sections, red areas, construction exclusion), status lines and supervision. Shows up once you trace the zones and name them with \u201cBoca\u201d / \u201cCincinnati\u201d.'},
-  {file:'montreal-eruv',title:'Montreal Eruv: Outremont, De Vimy, C\u00f4te-des-Neiges',desc:'From the Montreal Eruv map: renames the three sections, puts them in one group with the hotline 514-737-8811 (call every Erev Shabbos), supervision per area, the Clark Park and extreme-weather notes, and links the three as connected.'},
-  {file:'englewood-tenafly',title:'Add Englewood / Tenafly Eruv (2025 map)',desc:'From the eruv\u2019s 2025 Google map. Status by hotline (201) 568-3116 (ahavathtorah.org/eruv). Rav ha-Machshir Rabbi Chaim Jachter. Note: Englewood and Tenafly are two connected eruvin, and they connect to Teaneck.'},
-  {file:'ncce-la',title:'Add North Charles (Cambridge, MA) and Los Angeles eruvin',desc:'North Charles Community Eruv from its Google map (line pieces joined into one outline; all 11 shuls/Hillels fall inside), with the Mount Auburn Hospital note. Los Angeles Community Eruv from its Google map, with RCC supervision, hotline 877-ERUV-INFO and status from laeruv.com.'},
-  {file:'milwaukee-montreal',title:'Add Milwaukee (5) and Montreal (6) eruvin',
-   desc:'Milwaukee: Glendale (status from asktshul.org), Bayside (phone line), Mequon (status from chabadmequon.org), West Side (Beth Jehudah hotline), East Side (status from eruvstat.us). Montreal: Grand Eruv / Greater Hampstead (status from eruvstat.us, with its two \u201cout\u201d areas), plus C\u00f4te-des-Neiges/NDG, C\u00f4te Saint-Luc, De Vimy, Outremont (Nov 2023) and TMR. Every note the eruvin publish is included; supervision where published. Touching eruvin are linked as \u201cnot confirmed\u201d; Glendale and Bayside are marked as not connected.'},
+  {file:'ncce-bridge',title:'North Charles (Cambridge): Lechmere Canal bridge note and eruvstat status',desc:'From the eiruv’s reply: carrying over the Lechmere Canal bridge is fine, but not under it (shown in yellow). Weekly status now read from eruvstat.us.'},
+  {file:'eruvstat-notes-2',title:'Clearer notes for the 6 eruvstat eiruvin',desc:'Run after the one above. Rewrites the notes for Passaic-Clifton, Lakeview, Skokie, Cherry Hill West, Main Line and VSL as short bullet lists (Skokie: DoubleTree walking route, Golf Rd, crossovers to Peterson Park; Cherry Hill: border spots, water areas, Rabbi Gore). Fixes some colours: streets where only one side is out now show yellow instead of red.'},
+  {file:'paramus-map',title:'Paramus: outline and notes from the eiruv map',desc:'Replaces the Paramus outline with the eiruv\u2019s own Google map, and adds the notes: stay on the curb closest to the eiruv on border streets, the edge shared with Teaneck, and the green light at KAJ.'},
+  {file:'crown-heights-2024',title:'Crown Heights: the 2024 eiruv (Crown Heights / East Flatbush / Brownsville)',desc:'Replaces the Crown Heights outline with the current eiruv from crownheightseruv.com (the 2016 Kol Israel eiruv is no longer in service). Status read weekly from their site, hotline 929-568-7834, supervision and notes.'},
+  {file:'boca-cincinnati',title:'Boca Raton and Cincinnati: notes and status',desc:'Fills in every note from the two eiruv maps (sections, red areas, construction exclusion), status lines and supervision. Shows up once you trace the zones and name them with \u201cBoca\u201d / \u201cCincinnati\u201d.'},
+  {file:'montreal-eruv',title:'Montreal Eiruv: Outremont, De Vimy, C\u00f4te-des-Neiges',desc:'From the Montreal Eiruv map: renames the three sections, puts them in one group with the hotline 514-737-8811 (call every Erev Shabbos), supervision per area, the Clark Park and extreme-weather notes, and links the three as connected.'},
+  {file:'englewood-tenafly',title:'Add Englewood / Tenafly Eiruv (2025 map)',desc:'From the eiruv\u2019s 2025 Google map. Status by hotline (201) 568-3116 (ahavathtorah.org/eruv). Rav ha-Machshir Rabbi Chaim Jachter. Note: Englewood and Tenafly are two connected eiruvin, and they connect to Teaneck.'},
+  {file:'ncce-la',title:'Add North Charles (Cambridge, MA) and Los Angeles eiruvin',desc:'North Charles Community Eiruv from its Google map (line pieces joined into one outline; all 11 shuls/Hillels fall inside), with the Mount Auburn Hospital note. Los Angeles Community Eiruv from its Google map, with RCC supervision, hotline 877-ERUV-INFO and status from laeruv.com.'},
+  {file:'milwaukee-montreal',title:'Add Milwaukee (5) and Montreal (6) eiruvin',
+   desc:'Milwaukee: Glendale (status from asktshul.org), Bayside (phone line), Mequon (status from chabadmequon.org), West Side (Beth Jehudah hotline), East Side (status from eruvstat.us). Montreal: Grand Eiruv / Greater Hampstead (status from eruvstat.us, with its two \u201cout\u201d areas), plus C\u00f4te-des-Neiges/NDG, C\u00f4te Saint-Luc, De Vimy, Outremont (Nov 2023) and TMR. Every note the eiruvin publish is included; supervision where published. Touching eiruvin are linked as \u201cnot confirmed\u201d; Glendale and Bayside are marked as not connected.'},
   {file:'eiruv-mehudar',title:'Add Eiruv Mehudar (Lakewood), March 2022 map',
    desc:'Adds the Eiruv Mehudar boundary from its March 2022 Google map (east Lakewood), with its status line (text @eiruvc to 81010, phone 641-715-3800 ext. 20438#) and contact email. Shown as \u201cCheck with the eiruv\u201d and marked not yet confirmed by the mashgichim.'},
   {file:'teaneck',title:'Teaneck: notes (run after you trace and save the zone)',
-   desc:'For the zone you traced from tberuv.org (its name must contain \u201cTeaneck\u201d): writes the eruv\u2019s own rules \u2014 two connected eruvin with five crossovers, border streets generally not permitted, Route 4 crossovers need care, ask your Rav about border streets and crossovers. Status is not changed.'},
+   desc:'For the zone you traced from tberuv.org (its name must contain \u201cTeaneck\u201d): writes the eiruv\u2019s own rules \u2014 two connected eiruvin with five crossovers, border streets generally not permitted, Route 4 crossovers need care, ask your Rav about border streets and crossovers. Status is not changed.'},
   {file:'supervision-1',title:'Rabbinic supervision (first batch)',
    desc:'Writes who certifies the eiruv on East Denver (Rabbi Shmuel Halpern) and Eugene (Rabbi Haim Jachter). Only eiruvin whose supervising rav or beis din is published by the eiruv itself. You can add others in the zone editor under \u201cRabbinic supervision\u201d.'},
-  {file:'oakland-2021',title:'Oakland Eruv: November 2021 map',
-   desc:'Replaces the Oakland outline with Beth Jacob\u2019s current map (south of 580 and north Piedmont). Draws every boundary street in its color: red = street outside the eruv, yellow = only one sidewalk is in (tap it to see which), green = whole street is in. Adds the Ross St caution. Status is not changed.'},
-  {file:'groups-2',title:'Groups 2: status pages for more eruvin',
-   desc:'Adds where to check status: Highland Park/New Brunswick (hperuv.org), Five Towns + Hewlett (fivetownseruv.org), East Denver, Oakland, Baltimore (eruvstat.us), Budapest (eruv.hu), Bushey and Chigwell (London Beth Din eruv.co.uk). These pages are read automatically. Boston/Brandeis, Eugene and Champaign get a hotline or note only (status there is by phone, email or WhatsApp). Statuses are not changed.'},
+  {file:'oakland-2021',title:'Oakland Eiruv: November 2021 map',
+   desc:'Replaces the Oakland outline with Beth Jacob\u2019s current map (south of 580 and north Piedmont). Draws every boundary street in its color: red = street outside the eiruv, yellow = only one sidewalk is in (tap it to see which), green = whole street is in. Adds the Ross St caution. Status is not changed.'},
+  {file:'groups-2',title:'Groups 2: status pages for more eiruvin',
+   desc:'Adds where to check status: Highland Park/New Brunswick (hperuv.org), Five Towns + Hewlett (fivetownseruv.org), East Denver, Oakland, Baltimore (eruvstat.us), Budapest (eruv.hu), Bushey and Chigwell (London Beth Din eiruv.co.uk). These pages are read automatically. Boston/Brandeis, Eugene and Champaign get a hotline or note only (status there is by phone, email or WhatsApp). Statuses are not changed.'},
   {file:'groups-1',title:'Groups: where to check weekly status',
    desc:'Puts eiruvin into groups and sets them to Not tracked, with where to check: Monsey (26 sections, eiruvofmonsey.org/status, 845-584-5655), New Square, Dexter Park, Lakewood & Jackson mashgichim zones (no link yet; add it in Groups), South Florida (eruvalerts.com) and North Miami Beach (nmberuv.org). Statuses are not changed.'},
-  {file:'south-florida',title:'South Florida: add 8 eruvin',
-   desc:'Aventura, Aventura South, Hallandale, Highland Lakes, Skylake, North Miami Beach, Sunny Isles Beach, Miami Beach/Bal Harbour. Added as Under Review. Eruvin that touch are linked as not yet confirmed. Boundaries dated 2018\u20132023 on the source map.'},
-  {file:'south-florida-2',title:'South Florida: Eruv Alerts updates',
+  {file:'south-florida',title:'South Florida: add 8 eiruvin',
+   desc:'Aventura, Aventura South, Hallandale, Highland Lakes, Skylake, North Miami Beach, Sunny Isles Beach, Miami Beach/Bal Harbour. Added as Under Review. Eiruvin that touch are linked as not yet confirmed. Boundaries dated 2018\u20132023 on the source map.'},
+  {file:'south-florida-2',title:'South Florida: Eiruv Alerts updates',
    desc:'Run after the one above. Sets Hallandale to Down (not kosher until further notice). Adds notes: Aventura\u2019s newer areas (east of Waterways Village, Marina Walkway, Hidden Bay and Aventura Marina), who to ask about Skylake and Enchanted Lakes, and that NMB is now much larger than its 2018 outline.'},
   {file:'monsey-up',title:'Monsey: mark Up and credit the map',
    desc:'Sets 26 Monsey sections to Up and records eiruvofmonsey.org as the source, shown on each eiruv\u2019s details. Does not send alerts to subscribers. Leaves out New Square and Dexter Park, which are not on the Eiruv of Monsey\u2019s 5786 map.'},
@@ -6979,7 +6979,7 @@ window.addEventListener('popstate',function(e){
         if(d.style.display!=='none'&&d.innerHTML.length>10){try{toggleEruvDetail(d.id.slice(7));}catch(_){}}
       });
     };
-    if(parts[0]==='eruv'&&parts[1]){
+    if((parts[0]==='eiruv'||parts[0]==='eruv')&&parts[1]){
       var sl=_zoneSlugs(),z=sl.bySlug[_slug(parts[1])]||S.eruvin.find(function(x){return x.id===parts[1];});
       if(z){closeOpen();openZoneDetail(z.id);return;}
     }
@@ -7012,7 +7012,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1227.2229</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1227.2234</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
