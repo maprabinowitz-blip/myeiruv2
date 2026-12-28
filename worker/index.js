@@ -399,11 +399,13 @@ async function runFridayAlerts(event, env, ctx) {
   for (const alert of toSend) {
     const zone = Object.values(zones).find(z => z.name === alert.eruvName);
     if (!zone) continue;
-    const sl = {up:'✅ Up & Kosher',review:'⚠️ Under Review',down:'❌ Down',stale:'⏳ Not confirmed this week',ext:'ℹ️ Check with the eiruv'};
-    const sc = {up:'#16a05a',review:'#d97706',down:'#d03030',stale:'#5a6474',ext:'#3c5384'};
+    const sl = {up:'✅ Up & Kosher',review:'⚠️ Under Review',down:'❌ Down',stale:'⏳ Not confirmed this week',ext:'ℹ️ Check with the eiruv',pending:'⏳ Not updated yet'};
+    const sc = {up:'#16a05a',review:'#d97706',down:'#d03030',stale:'#5a6474',ext:'#3c5384',pending:'#5a6474'};
     const where = [zone.statusUrl ? `<a href="${zone.statusUrl.startsWith('http')?zone.statusUrl:'https://'+zone.statusUrl}" style="color:#2563b0">${zone.statusUrl.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'')}</a>` : '', zone.hotline ? `☎ ${zone.hotline}` : ''].filter(Boolean).join(' · ');
-    const extra = (zone.status==='ext'||zone.status==='stale')
-      ? `<p style="margin:8px 0 0;color:#444;font-size:14px">MyEiruv has no confirmation for this eiruv this week. Check with the eiruv before Shabbos${where?': '+where:'.'}</p>` : '';
+    const extra = zone.status==='pending'
+      ? `<p style="margin:8px 0 0;color:#444;font-size:14px">This week\u2019s status hasn\u2019t been posted yet. Check again before Shabbos${where?': '+where:'.'}</p>`
+      : (zone.status==='ext'||zone.status==='stale')
+      ? `<p style="margin:8px 0 0;color:#444;font-size:14px">MyEiruv has no confirmation for this eiruv this week. Check with the eiruv before Shabbos${where?': '+where:'.'}</p>` : '');
     if (alert.viaEmail && alert.userEmail) {
       await fetch('https://api.brevo.com/v3/smtp/email', {
         method:'POST', headers:{'Content-Type':'application/json','api-key':env.BREVO_KEY},
@@ -640,6 +642,8 @@ function shownStatus(z) {
   const t = z.statusAt ? Date.parse(z.statusAt) : NaN;
   const fresh = !isNaN(t) && Date.now() - t <= STATUS_FRESH_DAYS * 864e5;
   if (z.status === 'up' && fresh) return 'up';
+  // Updated last week but nothing yet this week
+  if (!isNaN(t) && !fresh && Date.now() - t <= 2 * STATUS_FRESH_DAYS * 864e5 && z.status !== 'review') return 'pending';
   if (z.statusMode === 'tracked') return z.status === 'review' ? 'review' : 'stale';
   return 'ext';
 }

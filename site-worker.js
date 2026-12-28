@@ -157,11 +157,13 @@ function shownStatus(z) {   // same rule as the app and the Friday emails
   const t = z.statusAt ? Date.parse(z.statusAt) : NaN;
   const fresh = !isNaN(t) && Date.now() - t <= FRESH_DAYS * 864e5;
   if (z.status === 'up' && fresh) return 'up';
+  // Updated last week but nothing yet this week
+  if (!isNaN(t) && !fresh && Date.now() - t <= 2 * FRESH_DAYS * 864e5 && z.status !== 'review') return 'pending';
   if (z.statusMode === 'tracked') return z.status === 'review' ? 'review' : 'stale';
   return 'ext';
 }
-const W_LABEL = {up: 'Up this Shabbos', down: 'Down', review: 'Under review', stale: 'Not confirmed this week', ext: 'Check with the eiruv'};
-const W_COLOR = {up: '#16a05a', down: '#d03030', review: '#d97706', stale: '#5a6474', ext: '#3c5384'};
+const W_LABEL = {up: 'Up this Shabbos', down: 'Down', review: 'Under review', stale: 'Not confirmed this week', ext: 'Check with the eiruv', pending: 'Not updated yet'};
+const W_COLOR = {up: '#16a05a', down: '#d03030', review: '#d97706', stale: '#5a6474', ext: '#3c5384', pending: '#5a6474'};
 async function widget(ctx, raw, qs) {
   const list = await zones(ctx), sl = slugs(list);
   const want = raw.toLowerCase();
@@ -178,7 +180,7 @@ async function widget(ctx, raw, qs) {
       + `<div class="st" style="color:${W_COLOR[st]};border-color:${W_COLOR[st]}"><span class="dot" style="background:${W_COLOR[st]}"></span>${W_LABEL[st]}</div>`
       + (st === 'up' || st === 'down' ? (z.note ? `<div class="mt">${esc(z.note)}</div>` : '') : '')
       + (when && (st === 'up' || st === 'down' || st === 'review') ? `<div class="mt">Updated ${esc(when)}</div>` : '')
-      + (st === 'ext' || st === 'stale' ? `<div class="mt">${z.hotline ? 'Hotline: ' + esc(z.hotline) : 'Check with the eiruv before Shabbos.'}</div>` : '')
+      + (st === 'ext' || st === 'stale' || st === 'pending' ? `<div class="mt">${z.hotline ? 'Hotline: ' + esc(z.hotline) : 'Check with the eiruv before Shabbos.'}</div>` : '')
       + `<a class="ln" href="${esc(page)}" target="_blank" rel="noopener">Map &amp; details on MyEiruv &rarr;</a>`;
   }
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Eiruv status</title>

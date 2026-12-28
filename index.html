@@ -1173,11 +1173,12 @@ const GROUTES_KEY='AIzaSyDnJ0h-tN_c8WG8CBE8DBZJC0DIMW6C3V8'; // Also add as GOOG
 // Anthropic key is stored securely in Cloudflare Worker
 mapboxgl.accessToken=TOKEN;
 const PROX='-74.006,40.712';
-const SCOL={up:'#22a865',review:'#e08020',down:'#d94040',stale:'#8a94a6',ext:'#5b6f95'};
+const SCOL={up:'#22a865',review:'#e08020',down:'#d94040',stale:'#8a94a6',ext:'#5b6f95',pending:'#8a94a6'};
 /* What status to SHOW for a zone. The stored status alone is never trusted as current:
    'up'     Up, confirmed within the last STATUS_FRESH_DAYS days
    'stale'  marked Up, but nobody re-confirmed it this week
    'ext'    MyEiruv does not track this eruv's weekly status (check its own source)
+   'pending' updated last week, but not yet this week ("Not updated yet")
    'review' under review
    'down'   down (always shown, however old) */
 var STATUS_FRESH_DAYS=7;
@@ -1187,17 +1188,19 @@ function stOf(z){
   var t=z.statusAt?Date.parse(z.statusAt):NaN;
   var fresh=!isNaN(t)&&Date.now()-t<=STATUS_FRESH_DAYS*864e5;
   if(z.status==='up'&&fresh)return 'up';            // confirmed this week, by anyone (admin, contractor, email)
+  // Updated last week but nothing yet this week: "Not updated yet"
+  if(!isNaN(t)&&!fresh&&Date.now()-t<=2*STATUS_FRESH_DAYS*864e5&&z.status!=='review')return 'pending';
   if(z.statusMode==='tracked'){                     // someone is meant to confirm it weekly
     if(z.status==='review')return 'review';
     return 'stale';
   }
   return 'ext';                                     // default: we don't know this week, check with the eiruv
 }
-var ST_LBL={up:'Up & Kosher',review:'Under Review',down:'Down',stale:'Not confirmed this week',ext:'Check with the eiruv'};
-var ST_SHORT={up:'Up',review:'Under Review',down:'Down',stale:'Not confirmed',ext:'Check status'};
-var ST_BADGE={up:'b-up',review:'b-rv',down:'b-dn',stale:'b-st',ext:'b-ex'};
-var ST_DOT={up:'🟢',review:'🟡',down:'🔴',stale:'⚪',ext:'🔵'};
-var ST_ICON={up:'✅',review:'⚠️',down:'❌',stale:'⏳',ext:'ℹ️'};
+var ST_LBL={up:'Up & Kosher',review:'Under Review',down:'Down',stale:'Not confirmed this week',ext:'Check with the eiruv',pending:'Not updated yet'};
+var ST_SHORT={up:'Up',review:'Under Review',down:'Down',stale:'Not confirmed',ext:'Check status',pending:'Not updated yet'};
+var ST_BADGE={up:'b-up',review:'b-rv',down:'b-dn',stale:'b-st',ext:'b-ex',pending:'b-st'};
+var ST_DOT={up:'🟢',review:'🟡',down:'🔴',stale:'⚪',ext:'🔵',pending:'⚪'};
+var ST_ICON={up:'✅',review:'⚠️',down:'❌',stale:'⏳',ext:'ℹ️',pending:'⏳'};
 function _stEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function _stHref(u){u=String(u||'').trim();return /^https?:\/\//i.test(u)?u:'https://'+u;}
 function _stHost(u){try{return new URL(_stHref(u)).host.replace(/^www\./,'');}catch(_){return String(u||'');}}
@@ -1313,6 +1316,7 @@ function statusExplain(z){
   var s=stOf(z);
   if(s==='ext')return 'MyEiruv does not track this eiruv’s weekly status. Check with the eiruv before Shabbos.';
   if(s==='stale')return 'Last marked up, but not re-confirmed in the past '+STATUS_FRESH_DAYS+' days. Check with the eiruv.';
+  if(s==='pending')return 'Not updated yet this week. Last week\u2019s status was posted; this week\u2019s should come before Shabbos. Check with the eiruv.';
   return '';
 }
 // Re-colour zones whose status expired while the page is open
@@ -1343,7 +1347,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1227.2332]');
+console.log('[MyEiruv build v1228.1410]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -2445,7 +2449,7 @@ function planRoute(){
           if(st==='down')note=' <span style="color:#c0392b">— this eiruv is down: carrying not permitted</span>';
           else if(st==='other')note=' <span style="color:#c0392b">— not connected to where you started: carrying not permitted</span>';
           else if(l&&!l.confirmed)note=' <span style="color:#b7791f">— connection not yet confirmed by the mashgiach</span>';
-          else if(st==='check')note=' <span style="color:#b7791f">— '+(stOf(s.z)!=='up'?(stOf(s.z)==='ext'?'status not tracked here, check with the eiruv':stOf(s.z)==='stale'?'not confirmed this week':'not confirmed up'):'reached through a connection not yet confirmed')+'</span>';
+          else if(st==='check')note=' <span style="color:#b7791f">— '+(stOf(s.z)!=='up'?(stOf(s.z)==='ext'?'status not tracked here, check with the eiruv':stOf(s.z)==='stale'?'not confirmed this week':stOf(s.z)==='pending'?'not updated yet this week':'not confirmed up'):'reached through a connection not yet confirmed')+'</span>';
           else note=' <span style="color:#1a7f4b">— connected</span>';
         }
         return '<li>'+(s.z?'Into '+nm+note:'<strong style="color:#c0392b">Leaves the eiruv</strong> — carrying not permitted on this stretch')+'</li>';
@@ -2666,8 +2670,8 @@ function checkHereStatus(){
 }
 function renderStatus(f){
   f=f||'all';
-  var list=f==='all'?S.eruvin:S.eruvin.filter(function(e){var s=stOf(e);return f==='review'?(s==='review'||s==='stale'||s==='ext'):s===f;});
-  var SL=ST_SHORT,MSG={up:'Confirmed up this week.',review:'Rabbinical review in progress.',down:'Not kosher. Do not carry.',stale:'Not re-confirmed this week. Check with the eiruv.',ext:'Status not tracked on MyEiruv. Check with the eiruv.'};
+  var list=f==='all'?S.eruvin:S.eruvin.filter(function(e){var s=stOf(e);return f==='review'?(s==='review'||s==='stale'||s==='ext'||s==='pending'):s===f;});
+  var SL=ST_SHORT,MSG={up:'Confirmed up this week.',review:'Rabbinical review in progress.',down:'Not kosher. Do not carry.',stale:'Not re-confirmed this week. Check with the eiruv.',pending:'Not updated yet this week. Check before Shabbos.',ext:'Status not tracked on MyEiruv. Check with the eiruv.'};
   document.getElementById('statusList').innerHTML=list.map(function(e){return '<div class="upd" onclick="flyTo(['+e.center+'],\''+e.name+'\')">'+'<div class="upd-hd"><span class="upd-nm">'+e.name+'</span><span class="badge '+ST_BADGE[stOf(e)]+'">'+SL[stOf(e)]+'</span></div>'+'<div class="upd-tm">'+(e.city||'')+(confirmedText(e)?' · '+confirmedText(e):'')+'</div>'+'<div class="upd-msg">'+(e.note||MSG[stOf(e)])+'</div>'+statusSourceHtml(e,true)+supervisionHtml(e,true)+'</div>';}).join('')||'<div style="text-align:center;color:var(--muted);padding:18px;font-size:.8rem">No results.</div>';
 }
 setTimeout(function(){
@@ -3712,7 +3716,7 @@ function renderInboxAdmin(body,opts){
 function renderWeekAdmin(body){
   var live=(S.eruvin||[]).filter(function(z){return !z._deleted;});
   var c={};live.forEach(function(z){var s=stOf(z);c[s]=(c[s]||0)+1;});
-  var chips=['up','down','ext','stale','review'].filter(function(s){return c[s];}).map(function(s){return '<span class="badge '+ST_BADGE[s]+'" style="margin:0 4px 4px 0">'+c[s]+' '+ST_SHORT[s]+'</span>';}).join('');
+  var chips=['up','down','pending','ext','stale','review'].filter(function(s){return c[s];}).map(function(s){return '<span class="badge '+ST_BADGE[s]+'" style="margin:0 4px 4px 0">'+c[s]+' '+ST_SHORT[s]+'</span>';}).join('');
   var names={};live.forEach(function(z){if(z.group)names[z.group]=1;});
   var groups=Object.keys(names).sort();
   var loose=live.filter(function(z){return !z.group;}).length;
@@ -3725,7 +3729,7 @@ function renderWeekAdmin(body){
     +'<span class="adm-sec" style="margin-top:12px">Set status by group</span>';
   groups.forEach(function(g){
     var zs=_groupZones(g),cc={};zs.forEach(function(z){var s=stOf(z);cc[s]=(cc[s]||0)+1;});
-    var mini=['up','down','ext','stale','review'].filter(function(s){return cc[s];}).map(function(s){return '<span class="badge '+ST_BADGE[s]+'" style="margin-right:3px">'+cc[s]+' '+ST_SHORT[s]+'</span>';}).join('');
+    var mini=['up','down','pending','ext','stale','review'].filter(function(s){return cc[s];}).map(function(s){return '<span class="badge '+ST_BADGE[s]+'" style="margin-right:3px">'+cc[s]+' '+ST_SHORT[s]+'</span>';}).join('');
     html+='<div class="acard" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px">'
       +'<div style="min-width:0"><div class="acard-nm">'+_stEsc(g)+' <span style="color:var(--muted);font-weight:400;font-size:.74rem">· '+zs.length+'</span></div><div style="margin-top:3px">'+mini+'</div></div>'
       +'<div style="display:flex;gap:5px;flex-shrink:0">'
@@ -3876,7 +3880,7 @@ function renderGroupsAdmin(body){
   var names={};live.forEach(function(z){if(z.group)names[z.group]=1;});
   var list=Object.keys(names).sort();
   var cnt=function(zs){var c={};zs.forEach(function(z){var s=stOf(z);c[s]=(c[s]||0)+1;});
-    return ['up','stale','ext','review','down'].filter(function(s){return c[s];}).map(function(s){return '<span class="badge '+ST_BADGE[s]+'" style="margin-right:4px">'+c[s]+' '+ST_SHORT[s]+'</span>';}).join('');};
+    return ['up','pending','stale','ext','review','down'].filter(function(s){return c[s];}).map(function(s){return '<span class="badge '+ST_BADGE[s]+'" style="margin-right:4px">'+c[s]+' '+ST_SHORT[s]+'</span>';}).join('');};
   var html='<div style="font-size:.78rem;color:var(--muted);line-height:1.5;margin-bottom:12px">'
     +'Put eiruvin that are under one supervision in a group, then set their status, website and hotline once for all of them. '
     +'Unless an eiruv is confirmed this week (by you, its contractor, or its status email), it shows <b>Check with the eiruv</b> with its website and hotline. An <b>Up</b> lasts '+STATUS_FRESH_DAYS+' days. '
@@ -4175,9 +4179,9 @@ function ctDelZone(id){
 function _mkCtZoneCard(e){
   var id=e.id;
   var _s=stOf(e);
-  var statusColor={up:'#1a7040',review:'#955010',down:'#b91c1c',stale:'#5a6474',ext:'#3c5384'}[_s]||'#555';
-  var statusBg={up:'#e3f5ec',review:'#fef1e2',down:'#fbeaea',stale:'#eef0f3',ext:'#e9eef8'}[_s]||'#f5f5f5';
-  var statusLabel={up:'✓ Up',review:'~ Review',down:'✕ Down',stale:'⏳ Not confirmed this week',ext:'ℹ Not tracked'}[_s]||e.status;
+  var statusColor={up:'#1a7040',review:'#955010',down:'#b91c1c',stale:'#5a6474',ext:'#3c5384',pending:'#5a6474'}[_s]||'#555';
+  var statusBg={up:'#e3f5ec',review:'#fef1e2',down:'#fbeaea',stale:'#eef0f3',ext:'#e9eef8',pending:'#eef0f3'}[_s]||'#f5f5f5';
+  var statusLabel={up:'✓ Up',review:'~ Review',down:'✕ Down',stale:'⏳ Not confirmed this week',ext:'ℹ Not tracked',pending:'⏳ Not updated yet'}[_s]||e.status;
   var uid='zc-'+id.replace(/[^a-z0-9]/g,'');
 
   return '<div class="ct-zone" style="padding:12px 14px;gap:0">'
@@ -7039,7 +7043,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1227.2332</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1228.1410</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
