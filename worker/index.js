@@ -405,7 +405,7 @@ async function runFridayAlerts(event, env, ctx) {
     const extra = zone.status==='pending'
       ? `<p style="margin:8px 0 0;color:#444;font-size:14px">This week\u2019s status hasn\u2019t been posted yet. Check again before Shabbos${where?': '+where:'.'}</p>`
       : (zone.status==='ext'||zone.status==='stale')
-      ? `<p style="margin:8px 0 0;color:#444;font-size:14px">MyEiruv has no confirmation for this eiruv this week. Check with the eiruv before Shabbos${where?': '+where:'.'}</p>` : '');
+      ? `<p style="margin:8px 0 0;color:#444;font-size:14px">MyEiruv has no confirmation for this eiruv this week. Check with the eiruv before Shabbos${where?': '+where:'.'}</p>` : '';
     if (alert.viaEmail && alert.userEmail) {
       await fetch('https://api.brevo.com/v3/smtp/email', {
         method:'POST', headers:{'Content-Type':'application/json','api-key':env.BREVO_KEY},
