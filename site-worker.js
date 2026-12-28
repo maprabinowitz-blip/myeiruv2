@@ -14,6 +14,8 @@ export default {
       if (path === '/sitemap.xml') return await sitemap(ctx);
       const wm = path.match(/^\/widget\/([^/]+)$/);
       if (wm) return await widget(ctx, decodeURIComponent(wm[1]), url.searchParams);
+      const cm = path.match(/^\/city\/([^/]+)$/);
+      if (cm) return await cityPage(req, env, ctx, decodeURIComponent(cm[1]));
       const m = path.match(/^\/(eiruv|eruv)\/([^/]+)$/);
       if (m) {
         // Old /eruv/ links move to /eiruv/
@@ -101,7 +103,8 @@ function slugs(list) {
 async function sitemap(ctx) {
   const list = await zones(ctx), {byId} = slugs(list);
   const urls = [`${SITE}/`, `${SITE}/privacy.html`, `${SITE}/terms.html`]
-    .concat(list.map(z => `${SITE}/eiruv/${byId[z.id]}`));
+    .concat(list.map(z => `${SITE}/eiruv/${byId[z.id]}`))
+    .concat(Object.keys(cities(list)).map(c => `${SITE}/city/${c}`));
   const body = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     + urls.map(u => `  <url><loc>${esc(u)}</loc></url>`).join('\n') + '\n</urlset>\n';
   return text(body, 'application/xml');
@@ -119,6 +122,9 @@ async function eiruvPage(req, env, ctx, raw) {
   const canon = `${SITE}/eiruv/${s}`;
   const place = z.city ? ` in ${z.city}` : '';
   const title = `${z.name} — Eiruv Map & Weekly Status | MyEiruv`;
+  const st = shownStatus(z);
+  const shareTitle = `${z.name}: ${SHARE_LABEL[st]}`;
+  const shareImg = `${SITE}/og/${st}.png?d=${encodeURIComponent((z.statusAt || '').slice(0, 10) || 'x')}`;
   const desc = `Map of the ${z.name}${place}: boundary, notes, connected eiruvin and where to check the weekly status`
     + `${z.hotline ? ' (hotline ' + z.hotline + ')' : ''}. Always confirm with the eiruv and your rav before carrying.`;
   const ld = {'@context': 'https://schema.org', '@type': 'Place', name: z.name, url: canon,
@@ -136,7 +142,9 @@ async function eiruvPage(req, env, ctx, raw) {
   const res = new HTMLRewriter()
     .on('title', {element(e) { e.setInnerContent(title); }})
     .on('meta[name="description"]', setAttr('content', desc))
-    .on('meta[property="og:title"]', setAttr('content', title))
+    .on('meta[property="og:title"]', setAttr('content', shareTitle))
+    .on('meta[property="og:image"]', setAttr('content', shareImg))
+    .on('meta[name="twitter:card"]', setAttr('content', 'summary_large_image'))
     .on('meta[property="og:description"]', setAttr('content', desc))
     .on('meta[property="og:url"]', setAttr('content', canon))
     .on('head', {element(e) {
@@ -191,4 +199,55 @@ async function widget(ctx, raw, qs) {
 .ft{color:${mute};font-size:10.5px;margin-top:8px;line-height:1.35}</style></head>
 <body><div class="box">${inner}<div class="ft">For information only. Confirm with the eiruv and your rav before carrying.</div></div></body></html>`;
   return new Response(html, {status: z ? 200 : 404, headers: {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=120'}});
+}
+
+/* ── Share previews (WhatsApp etc.) ── */
+const SHARE_LABEL = {up: '\u2705 Up this Shabbos', down: '\u274c Down', review: '\u26a0\ufe0f Under review', pending: '\u23f3 Not updated yet', stale: '\u23f3 Not confirmed this week', ext: '\u2139\ufe0f Check with the eiruv'};
+
+/* ── City pages: /city/<city-st> lists every eiruv in that city ── */
+const REGION = {alabama:'al',alaska:'ak',arizona:'az',arkansas:'ar',california:'ca',colorado:'co',connecticut:'ct',delaware:'de',florida:'fl',georgia:'ga',hawaii:'hi',idaho:'id',illinois:'il',indiana:'in',iowa:'ia',kansas:'ks',kentucky:'ky',louisiana:'la',maine:'me',maryland:'md',massachusetts:'ma',michigan:'mi',minnesota:'mn',mississippi:'ms',missouri:'mo',montana:'mt',nebraska:'ne',nevada:'nv','new hampshire':'nh','new jersey':'nj','new mexico':'nm','new york':'ny','north carolina':'nc','north dakota':'nd',ohio:'oh',oklahoma:'ok',oregon:'or',pennsylvania:'pa','rhode island':'ri','south carolina':'sc','south dakota':'sd',tennessee:'tn',texas:'tx',utah:'ut',vermont:'vt',virginia:'va',washington:'wa','west virginia':'wv',wisconsin:'wi',wyoming:'wy','district of columbia':'dc',
+  ontario:'on',quebec:'qc','québec':'qc','british columbia':'bc',alberta:'ab',manitoba:'mb','nova scotia':'ns'};
+function cityOf(z) {
+  const parts = String(z.city || '').split(',').map(x => x.trim()).filter(Boolean);
+  if (!parts.length) return null;
+  const name = parts[0].split('/')[0].trim();
+  let reg = (parts[1] || '').toLowerCase();
+  reg = REGION[reg] || (/^[a-z]{2}$/.test(reg) ? reg : '');
+  const s = slug(name + (reg ? ' ' + reg : ''));
+  return s ? {slug: s, name: name + (reg ? ', ' + reg.toUpperCase() : (parts[1] ? ', ' + parts[1] : ''))} : null;
+}
+function cities(list) {
+  const out = {};
+  for (const z of list) { const c = cityOf(z); if (!c) continue; (out[c.slug] = out[c.slug] || {name: c.name, zones: []}).zones.push(z); }
+  return out;
+}
+async function cityPage(req, env, ctx, raw) {
+  const list = await zones(ctx), sl = slugs(list), all = cities(list);
+  const page = await env.ASSETS.fetch(new Request(new URL('/', req.url), {headers: req.headers}));
+  const c = all[slug(raw)];
+  if (!c) return page;   // the app still finds the city on the map by name
+  const canon = `${SITE}/city/${slug(raw)}`;
+  const n = c.zones.length;
+  const title = `Eiruvin in ${c.name} — Map & Weekly Status | MyEiruv`;
+  const desc = `${n === 1 ? 'The eiruv' : n + ' eiruvin'} in ${c.name}: ` + c.zones.slice(0, 6).map(z => `${z.name} (${SHARE_LABEL[shownStatus(z)].replace(/^\S+\s/, '')})`).join(', ')
+    + '. Maps, notes and where to check the weekly status. Always confirm with the eiruv and your rav before carrying.';
+  const sts = [...new Set(c.zones.map(shownStatus))];
+  const shareImg = `${SITE}/og/${sts.length === 1 ? sts[0] : 'default'}.png`;
+  const summary = `<noscript><div style="max-width:720px;margin:20px auto;padding:0 16px;font-family:sans-serif"><h1>Eiruvin in ${esc(c.name)}</h1><ul>`
+    + c.zones.map(z => `<li><a href="${SITE}/eiruv/${sl.byId[z.id]}">${esc(z.name)}</a>: ${esc(SHARE_LABEL[shownStatus(z)].replace(/^\S+\s/, ''))}</li>`).join('')
+    + `</ul><p>For information only. Always confirm with the eiruv and your rav before carrying.</p><p><a href="${SITE}/">All eiruvin on MyEiruv</a></p></div></noscript>`;
+  const setAttr = (name, val) => ({element(e) { e.setAttribute(name, val); }});
+  const res = new HTMLRewriter()
+    .on('title', {element(e) { e.setInnerContent(title); }})
+    .on('meta[name="description"]', setAttr('content', desc))
+    .on('meta[property="og:title"]', setAttr('content', `Eiruvin in ${c.name}`))
+    .on('meta[property="og:description"]', setAttr('content', desc))
+    .on('meta[property="og:url"]', setAttr('content', canon))
+    .on('meta[property="og:image"]', setAttr('content', shareImg))
+    .on('meta[name="twitter:card"]', setAttr('content', 'summary_large_image'))
+    .on('head', {element(e) { e.append(`<link rel="canonical" href="${esc(canon)}">`, {html: true}); }})
+    .on('body', {element(e) { e.prepend(summary, {html: true}); }})
+    .transform(page);
+  const h = new Headers(res.headers); h.set('Cache-Control', 'public, max-age=300');
+  return new Response(res.body, {status: 200, headers: h});
 }

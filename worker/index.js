@@ -24,13 +24,14 @@ export default {
     let body; try{body=await req.json();}catch{return json({error:'bad json'},400,allow);}
     const action = req.headers.get('X-Action')||'anthropic';
 
-    if (action === 'zoho-connect' || action === 'zoho-poll' || action === 'status-poll' || action === 'web-test' || action === 'friday-check' || action === 'mail-list' || action === 'mail-read' || action === 'mail-to-status' || action === 'mail-send' || action === 'eruv-directory' || action === 'map-find') {
+    if (action === 'zoho-connect' || action === 'zoho-poll' || action === 'status-poll' || action === 'web-test' || action === 'friday-check' || action === 'friday-report' || action === 'mail-list' || action === 'mail-read' || action === 'mail-to-status' || action === 'mail-send' || action === 'eruv-directory' || action === 'map-find') {
       const who = await verifyAdmin(env, body.idToken);
       if (!who) return json({error: 'Sign in as an admin first.'}, 403, allow);
       try {
         let r;
         if (action === 'zoho-connect') r = await zohoConnect(env, String(body.code || '').trim(), who);
         else if (action === 'friday-check') r = await fridayCrossCheck(env, true);
+        else if (action === 'friday-report') r = await fridayReport(env, true);
         else if (action === 'mail-list') r = await mailList(env, Number(body.limit) || 40, String(body.folder || 'inbox'));
         else if (action === 'mail-read') r = await mailRead(env, String(body.id || ''), String(body.folderId || ''));
         else if (action === 'map-find') r = await mapFind(String(body.url || ''));
@@ -211,6 +212,9 @@ export default {
       const t = new Date(event.scheduledTime || Date.now());
       if (event.cron === ZOHO_CRON_FAST && t.getUTCDay() === 4 && THURSDAY_CHECK_HOURS.includes(t.getUTCHours()) && t.getUTCMinutes() < 15)
         ctx.waitUntil(fridayCrossCheck(env, false, true).catch(e => console.log('[thursday-check] failed:', e && e.message)));
+      // Friday about noon New York time: email the admin a list of eiruvin still not confirmed
+      if (event.cron === ZOHO_CRON_FAST && t.getUTCDay() === 5 && t.getUTCMinutes() < 15 && nyHour(t) === 12)
+        ctx.waitUntil(fridayReport(env, false).catch(e => console.log('[friday-report] failed:', e && e.message)));
       return;
     }
     if (event.cron === BOUNDARY_WATCH_CRON) {
@@ -1484,4 +1488,46 @@ async function parshaLine() {
     _parsha = {at: Date.now(), line: p ? ` This coming Shabbos (${p.date}) is ${p.title}${p.hebrew ? ' (' + p.hebrew + ')' : ''}.` : ''};
   } catch (e) { _parsha = {at: Date.now(), line: ''}; }
   return _parsha.line;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Friday noon report to the admin: which eiruvin are still not confirmed, and why.
+   Sent to ADMIN_EMAIL (a worker secret) or info@myeiruv.org.
+   ══════════════════════════════════════════════════════════════════════════ */
+function nyHour(d) { return Number(new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23'}).format(d)); }
+async function fridayReport(env, manual) {
+  if (!env.BREVO_KEY) return {ok: false, error: 'BREVO_KEY is not set in the worker.'};
+  const token = await cronToken(env);
+  if (!token) return {ok: false, error: 'The site could not sign in to its database: ' + _cronWhy};
+  const zones = (await fsListAll(env, 'zones', token)).filter(z => !z._deleted && !_hiddenFromPublic(z));
+  const rows = {notYet: [], noPost: [], noSource: [], down: []};
+  let up = 0;
+  for (const z of zones) {
+    const st = shownStatus(z);
+    if (st === 'up') { up++; continue; }
+    const src = z.statusUrl ? String(z.statusUrl).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') : (z.statusEmailFrom ? 'email from ' + z.statusEmailFrom : '');
+    const item = {name: z.name, city: z.city || '', src, hotline: z.hotline || ''};
+    if (st === 'down') rows.down.push(item);
+    else if (!src) rows.noSource.push(item);
+    else if (st === 'pending') rows.notYet.push(item);
+    else rows.noPost.push(item);
+  }
+  const e = t => String(t || '').replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c]);
+  const sec = (title, list, why) => !list.length ? '' :
+    `<h3 style="margin:18px 0 6px;font-size:15px">${title} (${list.length})</h3><p style="margin:0 0 6px;color:#666;font-size:13px">${why}</p><ul style="margin:0;padding-left:18px">`
+    + list.sort((a, b) => a.name.localeCompare(b.name)).map(i => `<li style="margin:3px 0">${e(i.name)}${i.city ? ' <span style="color:#888">· ' + e(i.city) + '</span>' : ''}${i.src ? ' <span style="color:#2563b0">· ' + e(i.src) + '</span>' : ''}${i.hotline && !i.src ? ' · ' + e(i.hotline) : ''}</li>`).join('') + '</ul>';
+  const total = zones.length;
+  const html = `<div style="font-family:Arial,sans-serif;max-width:640px;color:#0f1f38">
+<h2 style="margin:0 0 4px">MyEiruv: Friday status report</h2>
+<p style="margin:0 0 12px;color:#555">${up} of ${total} public eiruvin are confirmed up for this Shabbos.</p>
+${sec('Down', rows.down, 'Shown as down on the site.')}
+${sec('Not updated yet', rows.notYet, 'Posted last week, nothing read yet this week. They may still post; if their site already shows this week\u2019s status, the site missed it: open the dashboard and check.')}
+${sec('Has a source, but no status found', rows.noPost, 'The site reads these but found no status for this week. Worth a look at the source.')}
+${sec('No online source', rows.noSource, 'Phone only or nothing online. These always show \u201cCheck with the eiruv\u201d.')}
+<p style="margin:18px 0 0"><a href="https://myeiruv.org/" style="color:#2563b0">Open MyEiruv</a> \u2192 Admin \u2192 This week to fix anything by hand.</p></div>`;
+  const to = env.ADMIN_EMAIL || 'info@myeiruv.org';
+  const r = await fetch('https://api.brevo.com/v3/smtp/email', {method: 'POST', headers: {'Content-Type': 'application/json', 'api-key': env.BREVO_KEY},
+    body: JSON.stringify({sender: {name: 'MyEiruv', email: 'noreply@myeiruv.org'}, to: [{email: to}],
+      subject: `MyEiruv Friday report: ${up}/${total} confirmed up` + (rows.down.length ? `, ${rows.down.length} down` : ''), htmlContent: html})});
+  return {ok: r.ok, sentTo: to, up, total, notYet: rows.notYet.length, noPost: rows.noPost.length, noSource: rows.noSource.length, down: rows.down.length, error: r.ok ? '' : 'Brevo ' + r.status};
 }

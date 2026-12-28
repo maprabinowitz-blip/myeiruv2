@@ -18,8 +18,10 @@
 <meta property="og:description" content="Check if you're inside the eiruv. Live status updates every Erev Shabbos, interactive maps, and alerts for your community.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://myeiruv.org">
-<meta property="og:image" content="https://myeiruv.org/logo.png">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://myeiruv.org/og/default.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0a1628">
 <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.css">
 
@@ -606,6 +608,14 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
   </div>
   <div class="hdr-r">
     <!-- admin/contractor actions moved into user pill dropdown -->
+    <div style="position:relative;display:inline-block" data-noi18n>
+      <button type="button" id="langBtn" onclick="toggleLangMenu(event)" title="Language / שפה / שפּראַך" aria-label="Language" style="background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;font:600 .72rem/1 inherit;padding:6px 9px;cursor:pointer;margin-right:6px">EN</button>
+      <div id="langMenu" style="display:none;position:absolute;right:6px;top:calc(100% + 6px);background:#fff;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);overflow:hidden;z-index:9999;min-width:110px">
+        <a onclick="setLang('en')" style="display:block;padding:9px 14px;color:#0f1f38;cursor:pointer;font-size:.84rem">English</a>
+        <a onclick="setLang('he')" style="display:block;padding:9px 14px;color:#0f1f38;cursor:pointer;font-size:.9rem;text-align:right">עברית</a>
+        <a onclick="setLang('yi')" style="display:block;padding:9px 14px;color:#0f1f38;cursor:pointer;font-size:.9rem;text-align:right">אידיש</a>
+      </div>
+    </div>
     <button class="signin-pill" id="signinPill" onclick="openModal('vMain')">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="rgba(255,255,255,.9)" stroke-width="1.2"/><path d="M2 13c0-2.8 2.2-5 5-5s5 2.2 5 5" stroke="rgba(255,255,255,.9)" stroke-width="1.2" stroke-linecap="round"/></svg>
       Sign In
@@ -1347,7 +1357,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1228.1419]');
+console.log('[MyEiruv build v1228.1431]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -3722,7 +3732,8 @@ function renderWeekAdmin(body){
   var loose=live.filter(function(z){return !z.group;}).length;
   var html='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">'
     +'<span class="adm-sec" style="margin:0">This week</span>'
-    +'<button class="ct-act" style="background:#e9eef8;color:#3c5384" onclick="zohoPoll()">↻ Check now</button></div>'
+    +'<button class="ct-act" style="background:#e9eef8;color:#3c5384" onclick="zohoPoll()">↻ Check now</button>'
+    +'<a style="font-size:.72rem;color:var(--muted);cursor:pointer;margin-left:8px;text-decoration:underline" onclick="sendFridayReport()" title="The report is also emailed by itself every Friday about noon">Email me the report</a></div>'
     +'<div style="margin-bottom:12px">'+chips+'</div>'
     +'<div id="seedPending"></div>'
     +'<span class="adm-sec">Waiting for your OK</span><div id="weekInbox"><div style="font-size:.8rem;color:var(--muted)">Loading…</div></div>'
@@ -3824,6 +3835,13 @@ function fridayCheck(){
   _zohoCall('friday-check').then(function(r){
     if(r&&r.ok){toast(r.flags?r.flags+' group(s) need a look — see Waiting for your OK':'All '+r.checked+' checked group(s) match the map'+(r.errors&&r.errors.length?' ('+r.errors.length+' error: '+r.errors[0]+')':''),r.flags?'err':'ok');renderAdmin(_admSec);}
     else{var msg=(r&&r.error)||'Check failed';toast(msg,'err');_showAdmErr('ChatGPT double-check: '+msg);}
+  }).catch(function(){toast('Could not reach the server','err');});
+}
+function sendFridayReport(){
+  toast('Sending the report…','ok');
+  _zohoCall('friday-report').then(function(r){
+    if(r&&r.ok)toast('Report sent to '+r.sentTo+': '+r.up+'/'+r.total+' up','ok');
+    else{var m=(r&&r.error)||'Could not send';toast(m,'err');_showAdmErr('Friday report: '+m);}
   }).catch(function(){toast('Could not reach the server','err');});
 }
 function _showAdmErr(msg){   // keeps the whole error on screen, toasts are cut short
@@ -5679,6 +5697,7 @@ function copyZoneCheck(){
    to run and delete it once it has been applied, so the admin page stays clean. */
 var SEED_UPDATES=[
   {file:'eruvstat-batch-1',title:'Add 6 eiruvin: Passaic-Clifton, Lakeview (Chicago), Skokie, Cherry Hill West, Main Line (Wynnewood), VSL (Montreal)',desc:'From the eiruv maps on eruvstat.us, with every note on each map (out-of-eruv spots, crossovers, caution corners, karpef, train tracks, water areas). Status: Passaic-Clifton, Lakeview and Skokie read from eruvstat; Cherry Hill by hotline. Passaic-Clifton includes all the Feb 2026 printed-map notes.'},
+  {file:'passaic-2026b',title:'Passaic-Clifton: final check against the Feb 2026 map',desc:'Every note was checked against the Feb 2026 printed map and matches. Adds the Donate button (pceruv.com) and fixes the spelling “Bais Shalom” as on the map.'},
   {file:'status-sources-3',title:'Status sources: Highland Park / New Brunswick from Mastodon; Budapest has no online status',desc:'Highland Park / New Brunswick now post weekly status on Mastodon (their site only links to it), so the site reads it there. Notes the Donaldson Park backup weeks. Budapest posts no weekly status online, so its status link is cleared and a note added.'},
   {file:'wcl-connected',title:'West County Line: connected eiruvin as real areas',desc:'Run after “Add West County Line Eiruv”. Turns the green lines on its map (separate eiruvin connected to it) into 8 areas linked to West County Line, so the address and route checks treat them as connected. Each shows as Under Review with “check it is up too”.'},
   {file:'cherryhill-lake',title:'Cherry Hill West: Columbia Lake ruling, rabbonim and contact',desc:'From the eiruv’s May 2026 Columbia Lake summary: you may carry in the park around the lake and on nearby streets, but not in the lake or from the lake to land. Adds Rabbi Baruch Gore and the Rabbinic Board as supervision, and chwest@eruvinitiative.org.'},
@@ -7043,7 +7062,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1228.1419</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1228.1431</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
@@ -7091,6 +7110,108 @@ if('serviceWorker' in navigator){
     console.log('[PWA] Service worker registered');
   }).catch(function(e){console.warn('[PWA] SW error:',e);});
 }
+</script>
+<script>
+/* ── Language: English / עברית / אידיש. A small button in the header; translates the main public text. ── */
+(function(){
+  var T={
+  'Eiruv Status · Real Time':['סטטוס עירוב · בזמן אמת','עירוב סטאַטוס · לעבעדיק'],
+  'Know Before You Go':['דע לפני שאתה יוצא','ווייס פאַרן גיין'],
+  'Sign In':['כניסה','אַריינלאָגירן'],'Sign Out':['יציאה','אַרויסלאָגירן'],
+  '🔔 My Alerts':['🔔 ההתראות שלי','🔔 מיינע מעלדונגען'],
+  'Check':['בדיקה','טשעק'],'Route':['מסלול','וועג'],'Status':['סטטוס','סטאַטוס'],'Alerts':['התראות','מעלדונגען'],
+  'Am I in the Eiruv?':['האם אני בתוך העירוב?','בין איך אינעם עירוב?'],
+  'Enter any address, shul, or landmark.':['הכנס כתובת, בית כנסת או מקום מוכר.','שרייב אַן אַדרעס, שול אָדער באַקאַנטן אָרט.'],
+  '⚭ Me':['⚭ אני','⚭ איך'],
+  'Inside the Eiruv':['בתוך העירוב','אינעם עירוב'],'Outside the Eiruv':['מחוץ לעירוב','אויסערן עירוב'],
+  '📍 See Full Zone':['📍 הצג את כל העירוב','📍 זע דעם גאַנצן עירוב'],
+  '🚶 Plan Route from Here':['🚶 תכנן מסלול מכאן','🚶 פּלאַנירן אַ וועג פון דאַנען'],
+  'All Eiruvin':['כל העירובין','אַלע עירובין'],
+  'Check Route':['בדיקת מסלול','קאָנטראָלירן דעם וועג'],
+  'See if your walking route stays within the eiruv.':['בדוק אם מסלול ההליכה שלך נשאר בתוך העירוב.','זע צי דיין וועג בלייבט אינעם עירוב.'],
+  'All':['הכל','אַלע'],'Up ✓':['כשר ✓','אויף ✓'],'Down ✗':['פסול ✗','אַראָפּ ✗'],
+  'Up & Kosher':['כשר','אויף און כשר'],'Up':['כשר','אויף'],'Down':['פסול','אַראָפּ'],
+  'Under Review':['בבדיקה','ווערט נאָכגעקוקט'],'Not updated yet':['עדיין לא עודכן','נאָך נישט דערהיינטיקט'],
+  'Not confirmed this week':['לא אושר השבוע','נישט באַשטעטיקט די וואָך'],'Not confirmed':['לא אושר','נישט באַשטעטיקט'],
+  'Check with the eiruv':['בדוק מול העירוב','פרעג ביים עירוב'],'Check status':['בדוק סטטוס','קוק דעם סטאַטוס'],
+  'Alert Settings':['הגדרות התראות','מעלדונג איינשטעלונגען'],
+  'Get Shabbos notifications for any eiruv.':['קבל עדכוני שבת על כל עירוב.','באַקום שבת־מעלדונגען פאַר יעדן עירוב.'],
+  '+ Add Eiruv Alert':['+ הוסף התראת עירוב','+ צולייגן אַן עירוב־מעלדונג'],
+  'City':['עיר','שטאָט'],'— Select a city —':['— בחר עיר —','— קלייב אַ שטאָט —'],'Eiruv':['עירוב','עירוב'],
+  'Select city first':['בחר קודם עיר','קלייב קודם אַ שטאָט'],
+  'Friday Reminder':['תזכורת ליום שישי','פרייטיק דערמאָנונג'],'No Friday reminder':['ללא תזכורת','קיין דערמאָנונג'],
+  'Save Alert':['שמור התראה','אָפּהיטן'],'Save':['שמור','אָפּהיטן'],'Cancel':['ביטול','בטל מאַכן'],
+  '↔ Full Screen':['↔ מסך מלא','↔ גאַנצער עקראַן'],'✕ Exit Full Screen':['✕ יציאה ממסך מלא','✕ צוריק'],
+  'Distance':['מרחק','ווייטקייט'],'Walk Time':['זמן הליכה','גיין צייט'],'Coverage':['בתוך העירוב','אינעם עירוב'],
+  'Eiruvin on this route':['עירובין במסלול','עירובין אויפן וועג'],'Boundary Notes':['הערות גבולות','באַמערקונגען'],
+  'Welcome to MyEiruv':['ברוכים הבאים ל־MyEiruv','ברוכים הבאים צו MyEiruv'],
+  'Sign Up':['הרשמה','פאַרשרייבן'],'Email':['אימייל','אימעיל'],'Password':['סיסמה','פּאַסווערד'],
+  'Forgot password?':['שכחת סיסמה?','פאַרגעסן דעם פּאַסווערד?'],'Full Name':['שם מלא','פולער נאָמען'],'Create Account':['צור חשבון','מאַכן אַ חשבון'],
+  'For information only.':['למידע בלבד.','נאָר פאַר אינפאָרמאַציע.'],
+  'MyEiruv takes no halachic or legal responsibility for any eiruv boundary, status or connection shown. Before carrying on Shabbos, please consult your rav and/or the local eiruv rav or mashgiach.':
+    ['MyEiruv אינו לוקח אחריות הלכתית או משפטית על גבולות, סטטוס או חיבורים של עירובין המוצגים כאן. לפני טלטול בשבת יש להתייעץ עם הרב שלך ו/או רב העירוב או המשגיח המקומי.',
+     'MyEiruv נעמט נישט קיין הלכה׳דיגע אָדער געזעצליכע אחריות פאַר די גרענעצן, סטאַטוס אָדער פאַרבינדונגען פון עירובין וואָס ווערן געוויזן. פאַר׳ן טראָגן שבת, פרעג ביי דיין רב און/אָדער דעם רב אָדער משגיח פון עירוב.'],
+  'For information only. The outline on this map may not be exact and boundaries can change. Always check the weekly status with the eiruv, and confirm with the eiruv and your rav before carrying.':
+    ['למידע בלבד. ייתכן שהקו במפה אינו מדויק והגבולות עשויים להשתנות. יש לבדוק תמיד את הסטטוס השבועי מול העירוב, ולהתייעץ עם העירוב והרב לפני טלטול.',
+     'נאָר פאַר אינפאָרמאַציע. די ליניע אויף דער מאַפּע איז אפשר נישט גענוי און די גרענעצן קענען זיך טוישן. קוק אַלעמאָל דעם וועכנטליכן סטאַטוס ביים עירוב, און פרעג ביים עירוב און ביי דיין רב פאַר׳ן טראָגן.'],
+  '📲 Get the app':['📲 התקן את האפליקציה','📲 באַקום די עפּ'],'Privacy':['פרטיות','פּריוואַטקייט'],'Terms':['תנאים','באַדינגונגען']
+  };
+  var P={
+  'Address, shul, landmark…':['כתובת, בית כנסת, מקום…','אַדרעס, שול, אָרט…'],
+  'Start: address or place…':['התחלה: כתובת או מקום…','אָנהייב: אַדרעס אָדער אָרט…'],
+  'End: address or place…':['יעד: כתובת או מקום…','ציל: אַדרעס אָדער אָרט…'],
+  'Filter eiruvin by name or city':['סנן עירובין לפי שם או עיר','זוך עירובין לויט נאָמען אָדער שטאָט'],
+  'Search address or area…':['חפש כתובת או אזור…','זוך אַן אַדרעס אָדער געגנט…'],
+  'Search name, city or state…':['חפש שם, עיר או מדינה…','זוך נאָמען, שטאָט אָדער שטאַט…']
+  };
+  var LANGS=['en','he','yi'],cur='en';
+  try{cur=localStorage.getItem('myeiruv_lang')||'en';}catch(_){}
+  if(LANGS.indexOf(cur)<0)cur='en';
+  var orig=new WeakMap(),origPh=new WeakMap(),busy=false;
+  // the admin, editor and contractor screens stay in English
+  function skip(n){var e=n.nodeType===1?n:n.parentNode;return !!(e&&e.closest&&e.closest('#adminDrawer,#ctDash,#editorModal,#vZoneBuilder,script,style,textarea,.mapboxgl-ctrl,[data-noi18n]'));}
+  function tx(node){
+    if(skip(node))return;
+    var o=orig.has(node)?orig.get(node):node.nodeValue;
+    var key=o.trim(); if(!key)return;
+    var hit=T[key];
+    if(cur==='en'||!hit){ if(orig.has(node)&&node.nodeValue!==o)node.nodeValue=o; return; }
+    if(!orig.has(node))orig.set(node,o);
+    var v=hit[cur==='he'?0:1], val=o.replace(key,v);
+    if(node.nodeValue!==val){node.nodeValue=val;var p=node.parentNode;if(p&&p.style)p.style.unicodeBidi='plaintext';}
+  }
+  function ph(el){
+    if(skip(el))return;
+    var o=origPh.has(el)?origPh.get(el):el.getAttribute('placeholder');var hit=P[(o||'').trim()];
+    if(cur==='en'||!hit){if(origPh.has(el))el.setAttribute('placeholder',o);return;}
+    if(!origPh.has(el))origPh.set(el,o);el.setAttribute('placeholder',hit[cur==='he'?0:1]);
+  }
+  function run(root){
+    busy=true;
+    try{
+      var w=document.createTreeWalker(root||document.body,NodeFilter.SHOW_TEXT,null),n;
+      while((n=w.nextNode()))tx(n);
+      (root&&root.querySelectorAll?root:document).querySelectorAll('[placeholder]').forEach(ph);
+    }finally{busy=false;}
+  }
+  window.setLang=function(l){
+    cur=LANGS.indexOf(l)<0?'en':l;try{localStorage.setItem('myeiruv_lang',cur);}catch(_){}
+    document.documentElement.lang=cur;run(document.body);
+    var b=document.getElementById('langBtn');if(b)b.textContent={en:'EN',he:'עב',yi:'ייִ'}[cur];
+    var m=document.getElementById('langMenu');if(m)m.style.display='none';
+  };
+  window.toggleLangMenu=function(ev){if(ev)ev.stopPropagation();var m=document.getElementById('langMenu');if(m)m.style.display=m.style.display==='block'?'none':'block';};
+  document.addEventListener('click',function(){var m=document.getElementById('langMenu');if(m)m.style.display='none';});
+  new MutationObserver(function(muts){
+    if(busy||cur==='en')return;
+    busy=true;
+    try{muts.forEach(function(m){
+      if(m.type==='characterData'){if(!orig.has(m.target)||m.target.nodeValue!==(T[orig.get(m.target).trim()]||[])[cur==='he'?0:1]){orig.delete(m.target);tx(m.target);}return;}
+      m.addedNodes.forEach(function(a){if(a.nodeType===3)tx(a);else if(a.nodeType===1){busy=false;run(a);busy=true;}});
+    });}finally{busy=false;}
+  }).observe(document.body,{childList:true,subtree:true,characterData:true});
+  if(cur!=='en')setTimeout(function(){window.setLang(cur);},0);
+})();
 </script>
 </body>
 </html>
