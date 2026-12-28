@@ -654,7 +654,7 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
         <p class="ps">Enter any address, shul, or landmark.</p>
         <div class="addr-wrap">
           <svg class="addr-ico" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 6.5a2 2 0 100-4 2 2 0 000 4z" stroke="currentColor" stroke-width="1.1"/><path d="M10 5c0 4-4 6.5-4 6.5S2 9 2 5a4 4 0 018 0z" stroke="currentColor" stroke-width="1.1"/></svg>
-          <input id="addrInput" autocomplete="off" aria-autocomplete="list" role="combobox" name="q_addr" class="fi addr-fi" type="search" placeholder="Address, shul, landmark…" oninput="onType(this.value,'check')" onkeydown="onKey(event,'check')" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+          <input id="addrInput" autocomplete="off" aria-autocomplete="list" role="combobox" name="q_addr" data-lpignore="true" data-1p-ignore data-form-type="other" class="fi addr-fi" type="search" placeholder="Address, shul, landmark…" oninput="onType(this.value,'check')" onkeydown="onKey(event,'check')" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
           <button class="me-btn" onclick="useMyLoc()">&#9901; Me</button>
           <div class="ac-box" id="ac-check"></div>
         </div>
@@ -677,7 +677,7 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
         <div class="route-stop">
           <div class="stop-dot sa">A</div>
           <div style="flex:1;position:relative">
-            <input id="rStart" autocomplete="off" aria-autocomplete="list" role="combobox" name="q_start" class="fi" type="search" placeholder="Start: address or place…" oninput="onType(this.value,'rStart')" onkeydown="onKey(event,'rStart')" autocomplete="off" autocorrect="off" spellcheck="false" style="padding-right:52px">
+            <input id="rStart" autocomplete="off" aria-autocomplete="list" role="combobox" name="q_start" data-lpignore="true" data-1p-ignore data-form-type="other" class="fi" type="search" placeholder="Start: address or place…" oninput="onType(this.value,'rStart')" onkeydown="onKey(event,'rStart')" autocomplete="off" autocorrect="off" spellcheck="false" style="padding-right:52px">
             <button class="me-btn" onclick="useMyLocRoute()">&#9901; Me</button>
             <div class="ac-box" id="ac-rStart"></div>
           </div>
@@ -688,7 +688,7 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
         <div class="route-stop">
           <div class="stop-dot sb" style="background:none;font-size:1.1rem;">📍</div>
           <div style="flex:1;position:relative">
-            <input id="rEnd" autocomplete="off" aria-autocomplete="list" role="combobox" name="q_end" class="fi" type="search" placeholder="End: address or place…" oninput="onType(this.value,'rEnd')" onkeydown="onKey(event,'rEnd')" autocomplete="off" autocorrect="off" spellcheck="false">
+            <input id="rEnd" autocomplete="off" aria-autocomplete="list" role="combobox" name="q_end" data-lpignore="true" data-1p-ignore data-form-type="other" class="fi" type="search" placeholder="End: address or place…" oninput="onType(this.value,'rEnd')" onkeydown="onKey(event,'rEnd')" autocomplete="off" autocorrect="off" spellcheck="false">
             <div class="ac-box" id="ac-rEnd"></div>
           </div>
         </div>
@@ -786,41 +786,41 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
 
         </div>
         <!-- Sign In fields -->
-        <div id="authSIFields">
-          <div class="fg"><label class="lbl">Email</label><input class="fi" id="siEmail" type="email" placeholder="you@example.com" onkeydown="if(event.key==='Enter')doEmail()"></div>
-          <div class="fg"><label class="lbl">Password</label><div style="position:relative"><input class="fi" id="siPass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doEmail()" style="padding-right:38px"><button type="button" onclick="var i=document.getElementById('siPass');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁':'🙈'" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);border:none;background:none;cursor:pointer;font-size:.85rem;padding:2px;">👁</button></div></div>
+        <form id="authSIFields" method="post" action="#" autocomplete="on" onsubmit="return false">
+          <div class="fg"><label class="lbl">Email</label><input class="fi" id="siEmail" name="email" type="email" autocomplete="username" placeholder="you@example.com" onkeydown="if(event.key==='Enter')doEmail()"></div>
+          <div class="fg"><label class="lbl">Password</label><div style="position:relative"><input class="fi" id="siPass" name="password" type="password" autocomplete="current-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doEmail()" style="padding-right:38px"><button type="button" onclick="var i=document.getElementById('siPass');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁':'🙈'" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);border:none;background:none;cursor:pointer;font-size:.85rem;padding:2px;">👁</button></div></div>
           <div style="text-align:right;margin-top:-6px;margin-bottom:10px;"><a onclick="showV('vForgot')" style="font-size:.74rem;color:var(--blue);cursor:pointer;font-weight:600;">Forgot password?</a></div>
           <div class="e-msg" id="siErr"></div>
-          <button class="btn btn-navy btn-full" onclick="doEmail()">Sign In</button>
-        </div>
+          <button type="button" class="btn btn-navy btn-full" onclick="doEmail()">Sign In</button>
+        </form>
         <!-- Sign Up fields -->
-        <div id="authSUFields" style="display:none">
-          <div class="fg"><label class="lbl">Full Name</label><input class="fi" id="rName" type="text"></div>
-          <div class="fg"><label class="lbl">Email</label><input class="fi" id="rEmail" type="email"></div>
-          <div class="fg"><label class="lbl">Password</label><div style="position:relative"><input class="fi" id="rPass" type="password" placeholder="Min 6 chars" style="padding-right:38px"><button type="button" onclick="var i=document.getElementById('rPass');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁':'🙈'" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);border:none;background:none;cursor:pointer;font-size:.85rem;padding:2px;">👁</button></div></div>
+        <form id="authSUFields" style="display:none" method="post" action="#" autocomplete="on" onsubmit="return false">
+          <div class="fg"><label class="lbl">Full Name</label><input class="fi" id="rName" name="name" type="text" autocomplete="name"></div>
+          <div class="fg"><label class="lbl">Email</label><input class="fi" id="rEmail" name="email" type="email" autocomplete="username"></div>
+          <div class="fg"><label class="lbl">Password</label><div style="position:relative"><input class="fi" id="rPass" name="new-password" type="password" autocomplete="new-password" placeholder="Min 6 chars" style="padding-right:38px"><button type="button" onclick="var i=document.getElementById('rPass');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁':'🙈'" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);border:none;background:none;cursor:pointer;font-size:.85rem;padding:2px;">👁</button></div></div>
           <div class="fg" style="margin-top:2px">
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.8rem;color:var(--navy)">
               <input type="checkbox" id="rApplyCt" style="width:15px;height:15px;cursor:pointer">
               <span>Apply to become an eiruv contractor</span>
             </label>
             <div id="rApplyCtFields" style="display:none;margin-top:8px;padding:10px;background:var(--bg);border-radius:8px;border:1px solid var(--border)">
-              <div class="fg"><input class="fi" id="rCtArea" placeholder="Service area (e.g. Brooklyn, NY)" style="font-size:.78rem;padding:5px 8px"></div>
-              <div class="fg"><input class="fi" id="rCtRov" placeholder="Rabbinic oversight" style="font-size:.78rem;padding:5px 8px"></div>
+              <div class="fg"><input class="fi" id="rCtArea" autocomplete="off" placeholder="Service area (e.g. Brooklyn, NY)" style="font-size:.78rem;padding:5px 8px"></div>
+              <div class="fg"><input class="fi" id="rCtRov" autocomplete="off" placeholder="Rabbinic oversight" style="font-size:.78rem;padding:5px 8px"></div>
             </div>
           </div>
           <script>document.addEventListener('DOMContentLoaded',function(){var el=document.getElementById('rApplyCt');if(el)el.addEventListener('change',function(){document.getElementById('rApplyCtFields').style.display=this.checked?'block':'none';});});</script>
           <div class="e-msg" id="rErr"></div>
-          <button class="btn btn-navy btn-full" onclick="doRegister()">Create Account</button>
-        </div>
+          <button type="button" class="btn btn-navy btn-full" onclick="doRegister()">Create Account</button>
+        </form>
 
       </div>
 
       <div id="vForgot" style="display:none">
         <div class="modal-title">Reset Password</div>
         <div class="modal-sub">Enter your email and we'll send you a reset link.</div>
-        <div class="fg"><label class="lbl">Email</label><input class="fi" id="forgotEmail" type="email" placeholder="you@example.com" onkeydown="if(event.key==='Enter')doForgotPassword()"></div>
+        <form method="post" action="#" autocomplete="on" onsubmit="return false"><div class="fg"><label class="lbl">Email</label><input class="fi" id="forgotEmail" name="email" type="email" autocomplete="username" placeholder="you@example.com" onkeydown="if(event.key==='Enter')doForgotPassword()"></div>
         <div class="e-msg" id="forgotErr"></div>
-        <button class="btn btn-navy btn-full" onclick="doForgotPassword()">Send Reset Link</button>
+        <button type="button" class="btn btn-navy btn-full" onclick="doForgotPassword()">Send Reset Link</button></form>
         <div class="modal-footer"><a onclick="showV('vMain')">&#8592; Back to Sign In</a></div>
       </div>
       <div id="vEruvDetail" style="display:none">
@@ -830,19 +830,19 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
         <div class="modal-title">Set New Password</div>
         <input type="hidden" id="resetTokenVal">
         <input type="hidden" id="resetEmailVal">
-        <div class="fg"><label class="lbl">New Password</label><input class="fi" id="resetNewPass" type="password" placeholder="Min 6 characters"></div>
+        <form method="post" action="#" autocomplete="on" onsubmit="return false"><input type="email" name="email" autocomplete="username" id="resetUserHint" style="display:none" tabindex="-1" aria-hidden="true"><div class="fg"><label class="lbl">New Password</label><input class="fi" id="resetNewPass" name="new-password" autocomplete="new-password" type="password" placeholder="Min 6 characters"></div>
         <div class="e-msg" id="resetPwdErr"></div>
-        <button class="btn btn-navy btn-full" onclick="doResetPassword()">Set Password</button>
+        <button type="button" class="btn btn-navy btn-full" onclick="doResetPassword()">Set Password</button></form>
       </div>
       <div id="vContractor" style="display:none">
         <div class="modal-title">Contractor Application</div>
         <div class="modal-sub">Admin will review your application before you can create zones.</div>
-        <div class="fg"><label class="lbl">Full Name</label><input class="fi" id="cName"></div>
-        <div class="fg"><label class="lbl">Email</label><input class="fi" id="cEmail" type="email"></div>
-        <div class="fg"><label class="lbl">Phone</label><input class="fi" id="cPhone" type="tel"></div>
-        <div class="fg"><label class="lbl">Service Area</label><input class="fi" id="cArea" placeholder="e.g. Brooklyn, NY"></div>
-        <div class="fg"><label class="lbl">Rabbinic Oversight</label><input class="fi" id="cRov" placeholder="e.g. Rabbi Y. Goldstein, Beth Din of..."></div>
-        <div class="fg"><label class="lbl">Donation Link</label><input class="fi" id="cDonate" type="url" placeholder="https://..."></div>
+        <div class="fg"><label class="lbl">Full Name</label><input class="fi" id="cName" autocomplete="name"></div>
+        <div class="fg"><label class="lbl">Email</label><input class="fi" id="cEmail" autocomplete="email" type="email"></div>
+        <div class="fg"><label class="lbl">Phone</label><input class="fi" id="cPhone" autocomplete="tel" type="tel"></div>
+        <div class="fg"><label class="lbl">Service Area</label><input class="fi" id="cArea" autocomplete="off" placeholder="e.g. Brooklyn, NY"></div>
+        <div class="fg"><label class="lbl">Rabbinic Oversight</label><input class="fi" id="cRov" autocomplete="off" placeholder="e.g. Rabbi Y. Goldstein, Beth Din of..."></div>
+        <div class="fg"><label class="lbl">Donation Link</label><input class="fi" id="cDonate" autocomplete="off" type="url" placeholder="https://..."></div>
         <button class="btn btn-navy btn-full" onclick="doContractorApply()">Submit Application</button>
         <div class="modal-footer"><a onclick="showV('vMain')">&#8592; Back</a></div>
       </div>
@@ -982,7 +982,7 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
     <!-- Search bar -->
     <div class="draw-search-wrap" id="drawSearchWrap">
       <div style="position:relative">
-        <input class="fi" id="drawSearch" autocomplete="off" aria-autocomplete="list" role="combobox" name="draw_search" type="text" placeholder="Search address or area…" oninput="onType(this.value,'drawSearch')" onkeydown="onKey(event,'drawSearch')" autocomplete="off" autocorrect="off" spellcheck="false">
+        <input class="fi" id="drawSearch" autocomplete="off" aria-autocomplete="list" role="combobox" name="draw_search" data-lpignore="true" data-1p-ignore data-form-type="other" type="text" placeholder="Search address or area…" oninput="onType(this.value,'drawSearch')" onkeydown="onKey(event,'drawSearch')" autocomplete="off" autocorrect="off" spellcheck="false">
         <div class="ac-box" id="ac-drawSearch"></div>
       </div>
     </div>
@@ -1317,7 +1317,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1227.1425]');
+console.log('[MyEiruv build v1227.2051]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -3129,7 +3129,7 @@ function checkResetToken(){
   if(!token||!email)return;
   // Show reset password form
   document.getElementById('resetTokenVal').value=token;
-  document.getElementById('resetEmailVal').value=email;
+  document.getElementById('resetEmailVal').value=email;try{document.getElementById('resetUserHint').value=email;}catch(_){}
   openModal('vMain');showV('vResetPwd');
 }
 function doResetPassword(){
@@ -6950,7 +6950,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1227.1425</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1227.2051</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
