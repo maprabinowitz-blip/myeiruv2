@@ -1,0 +1,5 @@
+{"zones": [], "retire": [], "patches": [
+ {"id": "highland-park-nb-eruv", "fields": {"statusUrl": "https://mastodon.social/@hperuv.rss"}, "appendBoundaryNote": "Weekly status is posted on Mastodon (mastodon.social/@hperuv). Some weeks the Edison/Highland Park eiruv is up only as the backup eiruv that excludes Donaldson Park: check the week's note."},
+ {"id": "new-brunswick-eruv", "fields": {"statusUrl": "https://mastodon.social/@hperuv.rss"}, "appendBoundaryNote": "Weekly status is posted on Mastodon (mastodon.social/@hperuv)."},
+ {"id": "budapest-eruv", "fields": {"statusUrl": ""}, "appendBoundaryNote": "No weekly status is posted online. The eiruv site (eruv.hu) says a mashgiach checks it every week. Confirm with the eiruv before Shabbos."}
+]}

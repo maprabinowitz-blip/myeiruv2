@@ -1197,9 +1197,23 @@ function newestStatusLink(html, base) {
 }
 async function fetchStatusPage(url) {
   const u = /^https?:\/\//i.test(url) ? url : 'https://' + url;
-  const html = await getHtml(u);
+  let html = await getHtml(u);
+  // RSS/Atom feeds (e.g. a Mastodon account like mastodon.social/@hperuv.rss): unwrap the escaped posts
+  if (/^\s*<\?xml|<rss\b|<feed\b/i.test(html.slice(0, 500))) {
+    html = html.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')
+      .replace(/<(item|entry)\b/gi, '\n<p>---</p><$1').replace(/<(pubDate|published|updated)>([^<]*)<\/\1>/gi, '<p>Posted: $2</p>');
+  }
   let text = htmlToText(html.slice(0, 2e6));
   let via = '';
+  // Status shown inside an embedded Google Sheet/Doc (e.g. Eruv Alerts): read the embed too
+  const frames = [...html.matchAll(/<iframe\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)].map(m => m[1].replace(/&amp;/g, '&'))
+    .filter(f => /docs\.google\.com\/(spreadsheets|document)|drive\.google\.com/i.test(f)).slice(0, 2);
+  for (const f of frames) {
+    try {
+      const inner = htmlToText((await getHtml(new URL(f, u).href)).slice(0, 1e6));
+      if (inner.replace(/\s+/g, ' ').trim().length > 3) text += '\n\nEmbedded on the page (' + new URL(f, u).host + '):\n' + inner.slice(0, 20000);
+    } catch (e) { /* skip */ }
+  }
   const link = newestStatusLink(html, u);
   if (link && Date.now() - link.t < 21 * 864e5) {      // only follow a link from the last 3 weeks
     try {
