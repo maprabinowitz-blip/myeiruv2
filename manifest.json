@@ -4,21 +4,47 @@
   "description": "Real-time eiruv status for your community",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f1f38",
+  "background_color": "#ffffff",
   "theme_color": "#0f1f38",
-  "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' fill='%230f1f38'/><path d='M24 96 Q96 48 168 96' stroke='%23fff' stroke-width='12' fill='none'/><path d='M24 116 Q96 68 168 116' stroke='%23aaa' stroke-width='7' fill='none'/><line x1='36' y1='60' x2='36' y2='168' stroke='%234a90d9' stroke-width='16' stroke-linecap='round'/><line x1='156' y1='60' x2='156' y2='168' stroke='%234a90d9' stroke-width='16' stroke-linecap='round'/></svg>",
+      "src": "/icons/icon-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' fill='%230f1f38'/><path d='M64 256 Q256 128 448 256' stroke='%23fff' stroke-width='28' fill='none'/><path d='M64 306 Q256 178 448 306' stroke='%23aaa' stroke-width='18' fill='none'/><line x1='96' y1='160' x2='96' y2='448' stroke='%234a90d9' stroke-width='40' stroke-linecap='round'/><line x1='416' y1='160' x2='416' y2='448' stroke='%234a90d9' stroke-width='40' stroke-linecap='round'/></svg>",
+      "src": "/icons/icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
-  "categories": ["navigation", "lifestyle"],
-  "lang": "en"
+  "categories": [
+    "navigation",
+    "lifestyle"
+  ],
+  "lang": "en",
+  "id": "/",
+  "scope": "/",
+  "shortcuts": [
+    {
+      "name": "Check an address",
+      "url": "/?tab=check"
+    },
+    {
+      "name": "Check a route",
+      "url": "/?tab=route"
+    },
+    {
+      "name": "Eiruv status",
+      "url": "/?tab=status"
+    }
+  ]
 }

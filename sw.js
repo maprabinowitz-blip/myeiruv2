@@ -1,6 +1,6 @@
 // MyEiruv Service Worker
-const CACHE = 'myeiruv-v4';
-const OFFLINE_URLS = ['/'];
+const CACHE = 'myeiruv-v5';
+const OFFLINE_URLS = ['/', '/manifest.json', '/icons/icon-192.png'];
 
 self.addEventListener('install', function(e){
   e.waitUntil(

@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -622,7 +624,7 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
           <div class="u-drop-em" id="dEm">—</div>
           <div class="u-drop-badge" id="dRole">User</div>
         </div>
-        <div style="padding:6px 14px 4px;">
+        <div style="padding:6px 14px 4px;display:none" id="smsPhoneBox"><!-- texting is off for now -->
           <div style="font-size:.7rem;color:var(--muted);margin-bottom:3px;font-weight:600">📱 SMS Alerts Phone</div>
           <div style="display:flex;gap:5px;">
             <input id="dPhone" class="fi" type="tel" placeholder="+1 (555) 000-0000" style="font-size:.76rem;padding:5px 8px;flex:1;">
@@ -1316,7 +1318,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1227.2210]');
+console.log('[MyEiruv build v1227.2229]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -7010,7 +7012,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1227.2210</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1227.2229</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
@@ -7036,7 +7038,38 @@ checkResetToken();
     .app{padding-bottom:40px}
   }
 </style>
+<div id="installBar" style="display:none;position:fixed;left:12px;right:12px;bottom:46px;z-index:9000;max-width:440px;margin:0 auto;background:#0f1f38;color:#fff;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:12px 14px;font-size:.84rem;align-items:center;gap:12px">
+  <img src="/icons/icon-192.png" alt="" width="40" height="40" style="border-radius:9px;flex:none">
+  <div style="flex:1;line-height:1.35"><strong>Add MyEiruv to your home screen</strong><div id="installHow" style="opacity:.8;font-size:.76rem">Opens like an app, one tap before Shabbos.</div></div>
+  <button id="installGo" type="button" style="flex:none;border:none;border-radius:8px;background:#c8923a;color:#fff;font-weight:700;padding:8px 12px;font-family:inherit;cursor:pointer">Add</button>
+  <button type="button" aria-label="Not now" onclick="_installDismiss()" style="flex:none;border:none;background:none;color:#fff;opacity:.7;font-size:1.1rem;cursor:pointer;padding:4px">&times;</button>
+</div>
 <script>
+/* Home-screen install: Android/Chrome use the browser prompt; iPhone gets the Share-button steps. Shown once a visitor has used the site a little, and not again for 30 days after "not now". */
+(function(){
+  var KEY='myeiruv_install_dismissed',deferred=null;
+  function standalone(){return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}
+  function snoozed(){try{var t=+localStorage.getItem(KEY)||0;return Date.now()-t<30*864e5;}catch(_){return false;}}
+  function visits(){try{var n=(+localStorage.getItem('myeiruv_visits')||0)+1;localStorage.setItem('myeiruv_visits',n);return n;}catch(_){return 1;}}
+  var n=visits();
+  window._installDismiss=function(){try{localStorage.setItem(KEY,String(Date.now()));}catch(_){}var b=document.getElementById('installBar');if(b)b.style.display='none';};
+  function show(){if(standalone()||snoozed())return;var b=document.getElementById('installBar');if(b)b.style.display='flex';}
+  window.addEventListener('beforeinstallprompt',function(e){
+    e.preventDefault();deferred=e;
+    document.getElementById('installGo').onclick=function(){
+      deferred.prompt();deferred.userChoice.then(function(c){if(c&&c.outcome==='accepted'){var b=document.getElementById('installBar');if(b)b.style.display='none';}else _installDismiss();deferred=null;});
+    };
+    if(n>=2)setTimeout(show,20000);
+  });
+  window.addEventListener('appinstalled',function(){var b=document.getElementById('installBar');if(b)b.style.display='none';});
+  var ua=navigator.userAgent||'',ios=/iphone|ipad|ipod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(ios&&/safari/i.test(ua)&&!/crios|fxios|edgios/i.test(ua)&&n>=2){
+    document.getElementById('installHow').innerHTML='Tap the Share button <span style="font-size:1rem">&#x2191;&#xFE0E;</span> below, then <strong>Add to Home Screen</strong>.';
+    document.getElementById('installGo').textContent='OK';
+    document.getElementById('installGo').onclick=window._installDismiss;
+    setTimeout(show,20000);
+  }
+})();
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('/sw.js').then(function(){
     console.log('[PWA] Service worker registered');
