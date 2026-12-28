@@ -1357,7 +1357,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1228.1431]');
+console.log('[MyEiruv build v1228.1555]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -5697,6 +5697,7 @@ function copyZoneCheck(){
    to run and delete it once it has been applied, so the admin page stays clean. */
 var SEED_UPDATES=[
   {file:'eruvstat-batch-1',title:'Add 6 eiruvin: Passaic-Clifton, Lakeview (Chicago), Skokie, Cherry Hill West, Main Line (Wynnewood), VSL (Montreal)',desc:'From the eiruv maps on eruvstat.us, with every note on each map (out-of-eruv spots, crossovers, caution corners, karpef, train tracks, water areas). Status: Passaic-Clifton, Lakeview and Skokie read from eruvstat; Cherry Hill by hotline. Passaic-Clifton includes all the Feb 2026 printed-map notes.'},
+  {file:'shore-gn-frl-houston',title:'Add Jersey Shore (Deal / Long Branch), Great Neck, Far Rockaway - Lawrence and Houston eiruvin',desc:'8 eiruvin from their Google maps: Jersey Shore Erub (main), its Chabad of the Shore boardwalk extension (Rabbi Jachter), the Long Branch & WLB extension (status from jserub.com), Eatontown Eruv, Great Neck (with Kennilworth, Pond Rd. and Blue Sea Lane), Far Rockaway - Lawrence (karpef areas cut out; shared border with Five Towns) and Houston (construction development cut out). All boundary notes from the maps included.'},
   {file:'passaic-2026b',title:'Passaic-Clifton: final check against the Feb 2026 map',desc:'Every note was checked against the Feb 2026 printed map and matches. Adds the Donate button (pceruv.com) and fixes the spelling “Bais Shalom” as on the map.'},
   {file:'status-sources-3',title:'Status sources: Highland Park / New Brunswick from Mastodon; Budapest has no online status',desc:'Highland Park / New Brunswick now post weekly status on Mastodon (their site only links to it), so the site reads it there. Notes the Donaldson Park backup weeks. Budapest posts no weekly status online, so its status link is cleared and a note added.'},
   {file:'wcl-connected',title:'West County Line: connected eiruvin as real areas',desc:'Run after “Add West County Line Eiruv”. Turns the green lines on its map (separate eiruvin connected to it) into 8 areas linked to West County Line, so the address and route checks treat them as connected. Each shows as Under Review with “check it is up too”.'},
@@ -7062,7 +7063,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1228.1431</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1228.1555</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
