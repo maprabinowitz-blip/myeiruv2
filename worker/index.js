@@ -13,6 +13,11 @@ export default {
       'Vary':'Origin'
     }});
 
+    // Public, cached list of eiruv outlines for visitors (GET /zones, or /zones?near=lng,lat for the area around a spot)
+    if (req.method === 'GET' && new URL(req.url).pathname.replace(/\/+$/,'') === '/zones') {
+      try { return await publicZones(req, env, allow); }
+      catch (e) { return new Response(JSON.stringify({error: String(e && e.message || e)}), {status: 500, headers: {'Content-Type': 'application/json', 'Access-Control-Allow-Origin': allow || ALLOWED[0], 'Vary': 'Origin'}}); }
+    }
     if (req.method !== 'POST') return json({error:'method not allowed'},405,allow);
     if (!allow) return json({error:'forbidden'},403,ALLOWED[0]);
 
@@ -1339,4 +1344,82 @@ async function webTest(env, url, group) {
   if (page.thin) return {ok: false, error: 'The page opened but shows almost no text. Its status may be a picture or load by script, so this site needs the email route instead.', sample: page.text.slice(0, 300)};
   const doc = await processStatusMail(env, {from: 'web@' + page.host, fromName: page.host + ' website', subject: 'Test', date: new Date().toUTCString(), text: page.text, dryRun: true}, zones, token, mine);
   return {ok: true, via: page.via || '', summary: doc ? doc.summary : '', proposals: doc ? doc.proposals : [], sample: page.text.slice(0, 600)};
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Public zone list for visitors. Small, rounded, cached at the edge for a minute.
+   Hidden zones (Lakewood area, still being checked) and admin-only fields are left out.
+   ══════════════════════════════════════════════════════════════════════════ */
+const ZONES_TTL = 60;
+const PRIVATE_ZONE_FIELDS = ['statusEmailFrom', 'checkedBy', 'adminNote', 'adminNotes', '_deleted', 'reviewNote'];
+const LKW_RX = /lakewood|jackson|toms river|howell|manchester|brick|eiruv mehudar/i;
+function _inLkwBox(c) { return !!(c && c[0] > -74.40 && c[0] < -74.05 && c[1] > 39.90 && c[1] < 40.22); }
+function _hiddenFromPublic(z) {
+  if (z.publicOk || /mehudar/i.test(z.name || '')) return false;
+  if (LKW_RX.test((z.city || '') + ' ' + (z.name || '') + ' ' + (z.group || ''))) return true;
+  if (Array.isArray(z.center) && _inLkwBox(z.center)) return true;
+  const cs = z.coords || []; if (!cs.length) return false;
+  let n = 0; for (const c of cs) if (_inLkwBox(c)) n++;
+  return n > cs.length / 2;
+}
+function _r6(v) { return Math.round(v * 1e6) / 1e6; }
+function _pt(c) { return c && c.g !== undefined ? [_r6(Number(c.g)), _r6(Number(c.a))] : (Array.isArray(c) ? [_r6(c[0]), _r6(c[1])] : null); }
+function _roundDeep(v) {
+  if (typeof v === 'number') return Number.isInteger(v) ? v : _r6(v);
+  if (Array.isArray(v)) return v.map(_roundDeep);
+  if (v && typeof v === 'object') { const o = {}; for (const k in v) o[k] = _roundDeep(v[k]); return o; }
+  return v;
+}
+async function _allPublicZones(env) {
+  const out = []; let page = '';
+  for (let i = 0; i < 20; i++) {
+    const r = await fetch(`${FS_BASE}/zones?pageSize=300${page ? '&pageToken=' + encodeURIComponent(page) : ''}&key=${env.FIREBASE_KEY}`);
+    if (!r.ok) throw new Error('Firestore ' + r.status);
+    const d = await r.json();
+    for (const doc of (d.documents || [])) {
+      const z = {id: doc.name.split('/').pop()};
+      for (const [k, v] of Object.entries(doc.fields || {})) z[k] = fromFs(v);
+      if (z._deleted) continue;
+      z.coords = (z.coords || []).map(_pt).filter(Boolean);
+      if (!z.coords.length) continue;
+      z.exclusions = (z.exclusions || []).map(ex => Object.assign({}, ex, {coords: (ex.coords || []).map(_pt).filter(Boolean)}));
+      z.adjacency = z.adjacency || [];
+      if (_hiddenFromPublic(z)) continue;
+      for (const k of PRIVATE_ZONE_FIELDS) delete z[k];
+      out.push(_roundDeep(z));
+    }
+    if (!d.nextPageToken) break; page = d.nextPageToken;
+  }
+  return out;
+}
+function _zoneBox(z) {
+  let a = 180, b = 90, c = -180, d = -90;
+  for (const p of z.coords) { if (p[0] < a) a = p[0]; if (p[0] > c) c = p[0]; if (p[1] < b) b = p[1]; if (p[1] > d) d = p[1]; }
+  return [a, b, c, d];
+}
+async function publicZones(req, env, allow) {
+  const url = new URL(req.url);
+  const near = (url.searchParams.get('near') || '').split(',').map(Number);
+  const hasNear = near.length === 2 && near.every(isFinite);
+  // Round the spot so nearby visitors share one cached answer (about 25 km squares)
+  const key = hasNear ? `near=${(Math.round(near[0] * 4) / 4).toFixed(2)},${(Math.round(near[1] * 4) / 4).toFixed(2)}` : 'all';
+  const cacheKey = new Request(`https://api.myeiruv.org/zones?${key}&v=1`);
+  const cache = caches.default;
+  let res = await cache.match(cacheKey);
+  if (!res) {
+    let zones = await _allPublicZones(env);
+    const total = zones.length;
+    if (hasNear) {
+      const [lng, lat] = key.slice(5).split(',').map(Number), R = 0.6; // about 50-65 km around the spot
+      zones = zones.filter(z => { const b = _zoneBox(z); return b[2] > lng - R && b[0] < lng + R && b[3] > lat - R * 0.75 && b[1] < lat + R * 0.75; });
+    }
+    res = new Response(JSON.stringify({ok: true, near: hasNear, total, at: new Date().toISOString(), zones}), {
+      headers: {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': `public, max-age=${ZONES_TTL}`}
+    });
+    await cache.put(cacheKey, res.clone());
+  }
+  const h = new Headers(res.headers);
+  h.set('Access-Control-Allow-Origin', allow || ALLOWED[0]); h.set('Vary', 'Origin');
+  return new Response(res.body, {status: res.status, headers: h});
 }

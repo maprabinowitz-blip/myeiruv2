@@ -1316,7 +1316,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1227.2051]');
+console.log('[MyEiruv build v1227.2210]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -3283,6 +3283,7 @@ function _applyUserUI(user){
   var brand=document.getElementById('hdrBrand');
   if(brand)brand.style.visibility=isCont?'hidden':'visible';
   _applyPublicFilter();
+  try{if(window._db&&window._zonesLoaded)window._db.reloadZonesForStaff();}catch(_){}
 }
 function doSignOut(){
   S.user=null;S.alerts=[];
@@ -6887,10 +6888,60 @@ window._db = {
     catch(e) { return false; }
   },
 
+  /* ── Visitors get outlines from the fast, cached public list; admins and contractors read the live database ── */
+  _staff() {
+    try { const u = S.user || JSON.parse(localStorage.getItem('myeiruv_session') || 'null'); return !!(u && (u.role === 'admin' || u.role === 'contractor')); }
+    catch (_) { return false; }
+  },
+  async loadZonesPublic(near) {
+    const r = await fetch('https://api.myeiruv.org/zones' + (near ? '?near=' + near[0].toFixed(3) + ',' + near[1].toFixed(3) : ''));
+    if (!r.ok) throw new Error('zones ' + r.status);
+    const d = await r.json();
+    if (!d || !Array.isArray(d.zones)) throw new Error('zones: bad reply');
+    return d.zones;
+  },
+  async loadZonesSmart() {
+    if (this._staff()) { S._zonesFromApi = false; return this.loadZones(); }
+    // 1) the area on screen first, so the map fills in right away
+    let nearDone = false, fullDone = false;
+    try {
+      const c = (typeof map !== 'undefined' && map.getCenter) ? map.getCenter() : {lng: -74, lat: 40.65};
+      this.loadZonesPublic([c.lng, c.lat]).then(zs => {
+        if (fullDone || !zs.length) return;
+        nearDone = true;
+        S._allEruvin = zs.map(z => Object.assign({}, z, {exclusions: z.exclusions || [], adjacency: z.adjacency || []}));
+        S.eruvin = S._allEruvin; S._pubFiltered = false; _applyPublicFilter();
+        if (window._mapLoaded) { try { _renderAllMapData(); } catch (_) {} }
+      }).catch(() => {});
+    } catch (_) {}
+    // 2) then everything (cached at the edge), so searches anywhere work
+    try {
+      const zs = await this.loadZonesPublic(null);
+      fullDone = true; S._zonesFromApi = true;
+      console.log('[loadZones] loaded:', zs.length, 'from the public list' + (nearDone ? ' (nearby shown first)' : ''));
+      return zs;
+    } catch (e) {
+      console.warn('[loadZones] public list failed, using the database:', e);
+      fullDone = true; S._zonesFromApi = false;
+      return this.loadZones();
+    }
+  },
+  /* An admin or contractor signed in after a visitor load: switch to the live database */
+  async reloadZonesForStaff() {
+    if (!S._zonesFromApi || !this._staff()) return;
+    const zones = await this.loadZones();
+    if (!zones || !zones.length) return;
+    S._zonesFromApi = false;
+    S._allEruvin = zones.filter(z => z && z.id).map(z => Object.assign({}, z, {exclusions: z.exclusions || [], adjacency: z.adjacency || []}));
+    S.eruvin = S._allEruvin; S._pubFiltered = false; _applyPublicFilter();
+    if (window._mapLoaded) { try { _renderAllMapData(); } catch (_) {} }
+    if (document.getElementById('adminDrawer') && document.getElementById('adminDrawer').classList.contains('on')) { try { renderAdmin(_admSec); } catch (_) {} }
+  },
+
   /* ── BOOT: load everything in parallel ────────────────────── */
   async bootAll() {
     const [zones, users, contractors, shuls] = await Promise.all([
-      this.loadZones(), this.loadUsers(),
+      this.loadZonesSmart(), this.loadUsers(),
       this.loadContractors(), this.loadShuls()
     ]);
 
@@ -6959,7 +7010,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1227.2051</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1227.2210</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
