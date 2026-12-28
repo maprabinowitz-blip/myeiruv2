@@ -3,7 +3,7 @@
    /sitemap.xml and /robots.txt. Everything else is the plain static site. */
 const SITE = 'https://myeiruv.org';
 const FS = 'https://firestore.googleapis.com/v1/projects/myer-b23f6/databases/(default)/documents/zones';
-const TTL = 600; // seconds the zone list is kept at the edge
+const TTL = 120; // seconds the zone list is kept at the edge
 
 export default {
   async fetch(req, env, ctx) {
@@ -12,6 +12,8 @@ export default {
     try {
       if (path === '/robots.txt') return text(`User-agent: *\nAllow: /\nDisallow: /seed/\nDisallow: /worker/\nSitemap: ${SITE}/sitemap.xml\n`, 'text/plain');
       if (path === '/sitemap.xml') return await sitemap(ctx);
+      const wm = path.match(/^\/widget\/([^/]+)$/);
+      if (wm) return await widget(ctx, decodeURIComponent(wm[1]), url.searchParams);
       const m = path.match(/^\/(eiruv|eruv)\/([^/]+)$/);
       if (m) {
         // Old /eruv/ links move to /eiruv/
@@ -68,7 +70,7 @@ async function zones(ctx) {
       const cs = (z.coords || []).map(c => c && c.g !== undefined ? [c.g, c.a] : c).filter(Boolean);
       if (!cs.length) continue;
       out.push({id: z.id, name: z.name || z.id, city: z.city || '', center: Array.isArray(z.center) ? z.center : cs[0],
-        status: z.status || '', statusUrl: z.statusUrl || '', hotline: z.hotline || '', supervision: z.supervision || '',
+        status: z.status || '', statusAt: z.statusAt || '', statusMode: z.statusMode || '', note: String(z.note || '').slice(0, 300), statusUrl: z.statusUrl || '', hotline: z.hotline || '', supervision: z.supervision || '',
         group: z.group || '', notes: String(z.boundaryNotes || '').slice(0, 1500), updated: z.statusAt || z.updatedAt || ''});
     }
     if (!d.nextPageToken) break; page = d.nextPageToken;
@@ -146,4 +148,45 @@ async function eiruvPage(req, env, ctx, raw) {
   const h = new Headers(res.headers);
   h.set('Cache-Control', 'public, max-age=300');
   return new Response(res.body, {status: 200, headers: h});
+}
+
+/* ── Status box an eiruv can put on its own site: <iframe src="https://myeiruv.org/widget/<name>"> ── */
+const FRESH_DAYS = 7;
+function shownStatus(z) {   // same rule as the app and the Friday emails
+  if (z.status === 'down') return 'down';
+  const t = z.statusAt ? Date.parse(z.statusAt) : NaN;
+  const fresh = !isNaN(t) && Date.now() - t <= FRESH_DAYS * 864e5;
+  if (z.status === 'up' && fresh) return 'up';
+  if (z.statusMode === 'tracked') return z.status === 'review' ? 'review' : 'stale';
+  return 'ext';
+}
+const W_LABEL = {up: 'Up this Shabbos', down: 'Down', review: 'Under review', stale: 'Not confirmed this week', ext: 'Check with the eiruv'};
+const W_COLOR = {up: '#16a05a', down: '#d03030', review: '#d97706', stale: '#5a6474', ext: '#3c5384'};
+async function widget(ctx, raw, qs) {
+  const list = await zones(ctx), sl = slugs(list);
+  const want = raw.toLowerCase();
+  const z = sl.bySlug[slug(raw)] || list.find(x => x.id === raw) || list.find(x => (x.name || '').trim().toLowerCase() === want);
+  const dark = qs.get('theme') === 'dark';
+  const bg = dark ? '#0f1f38' : '#ffffff', fg = dark ? '#ffffff' : '#0f1f38', mute = dark ? 'rgba(255,255,255,.7)' : '#6b7a99', bd = dark ? '#24395c' : '#e2e7f0';
+  let inner;
+  if (!z) inner = `<div class="nm">Eiruv not found</div><div class="mt">Check the link on MyEiruv.</div>`;
+  else {
+    const st = shownStatus(z), page = `${SITE}/eiruv/${sl.byId[z.id]}`;
+    const when = z.statusAt && !isNaN(Date.parse(z.statusAt))
+      ? new Date(z.statusAt).toLocaleString('en-US', {timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '';
+    inner = `<div class="nm">${esc(z.name)}</div>`
+      + `<div class="st" style="color:${W_COLOR[st]};border-color:${W_COLOR[st]}"><span class="dot" style="background:${W_COLOR[st]}"></span>${W_LABEL[st]}</div>`
+      + (st === 'up' || st === 'down' ? (z.note ? `<div class="mt">${esc(z.note)}</div>` : '') : '')
+      + (when && (st === 'up' || st === 'down' || st === 'review') ? `<div class="mt">Updated ${esc(when)}</div>` : '')
+      + (st === 'ext' || st === 'stale' ? `<div class="mt">${z.hotline ? 'Hotline: ' + esc(z.hotline) : 'Check with the eiruv before Shabbos.'}</div>` : '')
+      + `<a class="ln" href="${esc(page)}" target="_blank" rel="noopener">Map &amp; details on MyEiruv &rarr;</a>`;
+  }
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Eiruv status</title>
+<style>html,body{margin:0;background:${bg};}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:${fg};}
+.box{border:1px solid ${bd};border-radius:12px;padding:12px 14px;box-sizing:border-box;min-height:100vh}
+.nm{font-weight:700;font-size:15px;line-height:1.3;margin-bottom:8px}.st{display:inline-flex;align-items:center;gap:7px;font-weight:700;font-size:15px;border:2px solid;border-radius:999px;padding:4px 12px}
+.dot{width:9px;height:9px;border-radius:50%}.mt{color:${mute};font-size:12.5px;margin-top:7px;line-height:1.4}.ln{display:block;margin-top:9px;font-size:12.5px;color:${dark ? '#9cc3ff' : '#2563b0'};text-decoration:none;font-weight:600}
+.ft{color:${mute};font-size:10.5px;margin-top:8px;line-height:1.35}</style></head>
+<body><div class="box">${inner}<div class="ft">For information only. Confirm with the eiruv and your rav before carrying.</div></div></body></html>`;
+  return new Response(html, {status: z ? 200 : 404, headers: {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=120'}});
 }

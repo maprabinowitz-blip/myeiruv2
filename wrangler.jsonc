@@ -11,6 +11,6 @@
     // are served index.html, which opens the right eiruv or city.
     "not_found_handling": "single-page-application",
     // These go to the worker first (everything else is served straight from the files)
-    "run_worker_first": ["/eiruv/*", "/eruv/*", "/sitemap.xml", "/robots.txt"]
+    "run_worker_first": ["/eiruv/*", "/eruv/*", "/widget/*", "/sitemap.xml", "/robots.txt"]
   }
 }
