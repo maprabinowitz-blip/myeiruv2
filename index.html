@@ -1369,7 +1369,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1229.0038]');
+console.log('[MyEiruv build v1229.0042]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -1628,7 +1628,7 @@ function _citySlug(f){
 function showCity(f){
   var c=f.center||f.geometry.coordinates;
   var bb=f.bbox||[c[0]-0.04,c[1]-0.03,c[0]+0.04,c[1]+0.03];
-  S.cityFilter={name:f.text,slug:_citySlug(f),bbox:bb};
+  S.cityFilter={name:f.text,slug:_citySlug(f),bbox:bb,center:c};
   if(addrMarker){addrMarker.remove();addrMarker=null;}
   var card=document.getElementById('resultCard');if(card)card.className='result-card';
   try{map.fitBounds([[bb[0],bb[1]],[bb[2],bb[3]]],{padding:40,duration:900,maxZoom:14});}catch(_){}
@@ -1647,7 +1647,13 @@ function _zoneInCity(z,cf){
   var w=180,s=90,e=-180,n=-90;
   z.coords.forEach(function(p){if(p[0]<w)w=p[0];if(p[0]>e)e=p[0];if(p[1]<s)s=p[1];if(p[1]>n)n=p[1];});
   var cx=(w+e)/2,cy=(s+n)/2,b=cf.bbox;
-  return cx>=b[0]&&cx<=b[2]&&cy>=b[1]&&cy<=b[3];
+  if(cx>=b[0]&&cx<=b[2]&&cy>=b[1]&&cy<=b[3])return true;
+  // A big eiruv (e.g. one covering several towns) counts for every town it covers part of
+  if(e<b[0]||w>b[2]||n<b[1]||s>b[3])return false;
+  var inZ=function(x,y){return pip(x,y,z.coords)&&!inExcl(x,y,z);};
+  if(cf.center&&inZ(cf.center[0],cf.center[1]))return true;
+  for(var i=1;i<6;i++)for(var j=1;j<6;j++){if(inZ(b[0]+(b[2]-b[0])*i/6,b[1]+(b[3]-b[1])*j/6))return true;}
+  return false;
 }
 /* Name labels on the map for the zones of the city being viewed. Each label sits at the
    point deepest inside its zone (not just the middle, which can fall outside an odd shape). */
@@ -7257,7 +7263,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1229.0038</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1229.0042</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
