@@ -1289,6 +1289,15 @@ function showWidgetCode(id){
       .finally(function(){toast('Code copied','ok');});
   };
 }
+/* The eiruv's own map (PDF): exact boundaries and the eiruv's notes */
+function mapPdfHtml(e){
+  var m=e&&e.mapPdf;if(!m)return '';
+  var list=Array.isArray(m)?m:[m];
+  return '<div style="padding:9px 11px;border-radius:8px;margin-bottom:10px;background:#eef4ff;border:1px solid #c9dafc;font-size:.78rem;line-height:1.45">'
+    +'<b>&#128196; See the official eiruv map for the exact boundaries and notes.</b> The outline here is only a guide.'
+    +list.map(function(x){return '<div style="margin-top:4px"><a href="'+_esc(x.url)+'" target="_blank" rel="noopener" style="color:var(--blue);font-weight:600">'+_esc(x.label||'Official map (PDF)')+'</a></div>';}).join('')
+    +'</div>';
+}
 function zoneDisclaimerHtml(){
   return '<div style="font-size:.7rem;line-height:1.45;color:var(--muted);margin:10px 0 4px;padding-top:8px;border-top:1px solid var(--border)">\u26a0\ufe0f For information only. The outline on this map may not be exact and boundaries can change. Always check the weekly status with the eiruv, and confirm with the eiruv and your rav before carrying.</div>';
 }
@@ -1370,7 +1379,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1229.1409]');
+console.log('[MyEiruv build v1229.1427]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -2178,21 +2187,31 @@ function startRoute(){
     toast('Now enter your destination');
   }
 }
+var _locLast=null;
 function useMyLoc(){
   if(!navigator.geolocation){toast('Location not supported by your browser','err');return;}
-  toast('Getting your location…');
-  navigator.geolocation.getCurrentPosition(
-    function(p){
-      var lng=p.coords.longitude,lat=p.coords.latitude;
-      fetch('https://api.mapbox.com/geocoding/v5/mapbox.places/'+lng+','+lat+'.json?access_token='+TOKEN+'&limit=1')
-        .then(function(r){return r.json();})
-        .then(function(d){
-          var label=(d.features&&d.features[0]&&d.features[0].place_name)||lat.toFixed(4)+', '+lng.toFixed(4);
-          document.getElementById('addrInput').value=label;
-          checkPoint(lng,lat,label);
-        }).catch(function(){checkPoint(lng,lat,lat.toFixed(4)+', '+lng.toFixed(4));});
-    },
-    function(err){
+  var shown=false;
+  var show=function(p){
+    var lng=p.coords.longitude,lat=p.coords.latitude;_locLast=p;
+    document.getElementById('addrInput').value='My location';
+    checkPoint(lng,lat,lat.toFixed(4)+', '+lng.toFixed(4));shown=true;
+    // The street name fills in afterwards; it doesn't hold up the answer
+    fetch('https://api.mapbox.com/geocoding/v5/mapbox.places/'+lng+','+lat+'.json?access_token='+TOKEN+'&limit=1')
+      .then(function(r){return r.json();}).then(function(d){var f=d.features&&d.features[0];if(f&&S.lastCoords&&S.lastCoords[0]===lng)document.getElementById('addrInput').value=f.place_name;}).catch(function(){});
+  };
+  // A fix from the last 2 minutes answers at once
+  if(_locLast&&Date.now()-_locLast.timestamp<120000){show(_locLast);return;}
+  toast('Getting your location\u2026');
+  // Quick fix first; then GPS if the quick one was rough
+  navigator.geolocation.getCurrentPosition(function(p){
+    show(p);
+    if(p.coords.accuracy>80)navigator.geolocation.getCurrentPosition(function(q){if(q.coords.accuracy<p.coords.accuracy)show(q);},function(){},{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+  },function(){
+    if(shown)return;
+    navigator.geolocation.getCurrentPosition(show,useMyLocErr,{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
+  },{enableHighAccuracy:false,timeout:4000,maximumAge:300000});
+}
+var useMyLocErr=function(err){
       var msg='Could not get location';
       if(err.code===1)msg='Location denied — please allow location in your browser settings';
       else if(err.code===2)msg='Location unavailable — check your GPS or network';
@@ -2213,10 +2232,7 @@ function useMyLoc(){
         hint.textContent=msg+'. Try typing your address instead.';
       }
       setTimeout(function(){if(hint)hint.textContent='';},8000);
-    },
-    {enableHighAccuracy:true, timeout:10000, maximumAge:60000}
-  );
-}
+    };
 function useMyLocRoute(){
   if(!navigator.geolocation)return;
   navigator.geolocation.getCurrentPosition(
@@ -2937,7 +2953,7 @@ function showEruvDetail(id){
     // Last updated
     +(confirmedText(e)?'<div style="font-size:.7rem;color:var(--muted);margin-bottom:6px">'+_stEsc(confirmedText(e))+'</div>':'')
     +(statusExplain(e)?'<div class="st-why">'+statusExplain(e)+'</div>':'')
-    +lakewoodNoticeHtml(e)+statusSourceHtml(e)+supervisionHtml(e)
+    +lakewoodNoticeHtml(e)+mapPdfHtml(e)+statusSourceHtml(e)+supervisionHtml(e)
     // Public note
     +(e.note?'<div style="font-size:.82rem;padding:8px 10px;background:var(--bg);border-radius:8px;margin-bottom:10px;border:1px solid var(--border);line-height:1.5">'+e.note+'</div>':'')
     +(e.backupStatus&&e.backupLines&&e.backupLines.length?      '<div style="padding:8px 10px;border-radius:8px;margin-bottom:10px;font-size:.78rem;line-height:1.5;border:1px solid '+(e.backupStatus==='up'?'#b2dfdb':e.backupStatus==='down'?'#ffcdd2':'#ffe082')+';background:'+(e.backupStatus==='up'?'#f0fff8':e.backupStatus==='down'?'#fff5f5':'#fffdf0')+'">'      +'<span style="font-weight:700;color:'+(e.backupStatus==='up'?'#1a7040':e.backupStatus==='down'?'var(--red)':'#7a5800')+'">'      +(e.backupStatus==='up'?'✓':e.backupStatus==='down'?'✕':'~')+' Backup Eiruv (Park Terrace): '+(e.backupStatus==='up'?'Up':e.backupStatus==='down'?'Down':'Passel')+'</span>'      +(e.backupNote?'<div style="color:var(--muted);margin-top:2px;font-size:.72rem">'+e.backupNote+'</div>':'')      +'</div>':'')
@@ -5690,6 +5706,7 @@ function copyZoneCheck(){
    zones to patch and zones to retire. Add an entry here when there is an update
    to run and delete it once it has been applied, so the admin page stays clean. */
 var SEED_UPDATES=[
+  {file:'jackson-pdf-notes',title:'Jackson Eiruv: link to the official PDF maps, and the rest of the map\u2019s notes',desc:'Run after the two Jackson updates. Each Jackson section\u2019s panel gets a box: \u201cSee the official eiruv map for the exact boundaries and notes\u201d with the PDF (Section 1 also gets its close-up map). Adds what the map says that the site was missing: Rav Chaim Meir Steinmetz, the four mashgichim, how the wires decide which streets are in, and the request to post the map in every home.'},
   {file:'eiruv-mehudar-3',title:'Eiruv Mehudar: show to the public, with the Lakewood areas that are not included',desc:'Adds Eiruv Mehudar if it is missing, or updates it, and shows it to visitors. Marks the 4 karpaf areas from the Lakewood mashgichim map that lie inside it as not included. Status and anything edited by hand are left alone.'},
   {file:'donate-links-1',title:'Donate links: LA Community Eruv and the Montreal eiruv (Côte Saint-Luc / Hampstead)',desc:'Adds the donate links from each eiruv\u2019s own website: laeruv.com/donate for LA, and the Adath payment page for the Montreal eiruv, with a note to choose \u201cEruv - Support Eruv Montreal\u201d.'},
   {file:'jackson-sections-2-3-5',title:'Jackson Eiruv: Sections 2, 3 and 5',desc:'Run after \u201cJackson Eiruv: Sections 1 and 4\u201d. Adds Section 2 (traced exactly on its boundary streets, shown to the public). Redraws the Rosenbaum zone as Section 3 and the Royal Grove zone as Section 5 and renames them as on the map; both stay hidden, because parts of their edges cross open land on the map and can\u2019t be placed exactly. Links the touching sections as connected, and updates the Section 1 and 4 notes to say which sections are shown. A zone whose outline was edited since is left alone.'},
@@ -5774,6 +5791,9 @@ function _seedState(u){   // 'done' | 'todo' | 'blocked' (a zone it changes isn'
     var cur=have[z.id];if(!cur){todo=true;return;}
     ['group','statusUrl','supervision','hotline','statusEmailFrom'].forEach(function(k){if(z[k]!=null&&J(cur[k])!==J(z[k]))todo=true;});
     if((z.noteLines||[]).length>(cur.noteLines||[]).length)todo=true;
+    if(z.publicOk!=null&&!!cur.publicOk!==!!z.publicOk)todo=true;
+    if((z.exclusions||[]).length>(cur.exclusions||[]).length)todo=true;
+    if(z.name&&cur.name!==z.name)todo=true;
   });
   _expandPatches(u.patches,have).forEach(function(p){
     var cur=have[p.id];
@@ -5798,12 +5818,14 @@ function _seedState(u){   // 'done' | 'todo' | 'blocked' (a zone it changes isn'
 }
 function renderPendingSeeds(el){
   if(!el||!SEED_UPDATES.length)return;
+  el.innerHTML='<div style="font-size:.74rem;color:var(--muted);margin-bottom:10px">Checking for updates\u2026</div>';
   var remote=window._db&&window._db.seedsApplied?window._db.seedsApplied():Promise.resolve({});
   remote.then(function(rd){
   var done=Object.assign({},_seedsDone(),rd||{});
   Promise.all(SEED_UPDATES.map(function(u){
+    if(done[u.file])return Promise.resolve(null);   // already applied: no need to download it
     if(_seedJson[u.file])return Promise.resolve(_seedJson[u.file]);
-    return apiFetch('/seed/'+u.file+'.json?t='+Date.now()).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
+    return Promise.race([new Promise(function(res){setTimeout(function(){res({ok:false});},15000);}),apiFetch('/seed/'+u.file+'.json?t='+Date.now())]).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
       .then(function(j){if(j)_seedJson[u.file]=j;return j;});
   })).then(function(js){
     var todo=[],waiting=[];
@@ -5820,7 +5842,7 @@ function renderPendingSeeds(el){
       });
     }
     if(waiting.length)html+='<div style="font-size:.74rem;color:var(--muted);margin:4px 0 10px">'+waiting.length+' more update'+(waiting.length>1?'s':'')+' will show here once the zone is on the map: '+waiting.map(function(u){return _stEsc(u.title);}).join('; ')+'.</div>';
-    el.innerHTML=html;
+    el.innerHTML=html||'<div style="font-size:.74rem;color:#1a7040;margin-bottom:10px">\u2713 All updates are applied.</div>';
   });
   });
 }
@@ -6948,7 +6970,7 @@ window._googleSignOut = async function() {
 onAuthStateChanged(auth, async function(fbUser) {
   // A sign-in token made before the email was verified still says "not verified" to the database.
   // Reload the account and get a fresh token so the database sees the current state.
-  if (fbUser) { try { await fbUser.reload(); if (auth.currentUser && auth.currentUser.emailVerified) await auth.currentUser.getIdToken(true); } catch(e) {} }
+  if (fbUser) { fbUser.reload().then(function(){ if (auth.currentUser && auth.currentUser.emailVerified) return auth.currentUser.getIdToken(true); }).catch(function(){}); }   // in the background: don't hold up sign-in
   if (fbUser && !S.user) {
     const email = fbUser.email.toLowerCase();
     const user  = await window._db.getUser(email);
@@ -7319,7 +7341,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1229.1409</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1229.1427</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>

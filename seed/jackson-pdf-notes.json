@@ -1,0 +1,70 @@
+{
+ "zones": [],
+ "patches": [
+  {
+   "id": "mg-rubin-2",
+   "fields": {
+    "mapPdf": [
+     {
+      "url": "/maps/jackson-nj-section-1.pdf",
+      "label": "Jackson Eiruv map, Section 1 close-up (PDF)"
+     },
+     {
+      "url": "/maps/jackson-nj-sections-1-5.pdf",
+      "label": "Jackson Eiruv map, Sections 1–5 (PDF)"
+     }
+    ]
+   },
+   "appendBoundaryNote": "From the eiruv’s map: the eiruv is under Vaad Mishmeres Eruvin Lemehadrin, supervised by Rav Yechiel Steinmetz, Dayan in Monsey, and his son Rav Chaim Meir Steinmetz. Mashgichim: R’ Mordechai Biglaizen, R’ Yaakov Yosef Halpert, R’ Zusha Rob (mashgiach and repairs) and R’ Yosef Chaim Rubin.\n• The eiruv is built mostly of tzuras hapesach on the electric wires along the streets. Where the wires take in the street, the street is inside; where they don’t, the street itself is outside. The map shows which.\n• Many people, especially summer and one-Shabbos visitors, don’t know the boundaries, so the eiruv asks that its map be posted in every home."
+  },
+  {
+   "id": "jackson-eiruv-section-2",
+   "fields": {
+    "mapPdf": [
+     {
+      "url": "/maps/jackson-nj-sections-1-5.pdf",
+      "label": "Jackson Eiruv map, Sections 1–5 (PDF)"
+     }
+    ]
+   },
+   "appendBoundaryNote": "From the eiruv’s map: the eiruv is under Vaad Mishmeres Eruvin Lemehadrin, supervised by Rav Yechiel Steinmetz, Dayan in Monsey, and his son Rav Chaim Meir Steinmetz. Mashgichim: R’ Mordechai Biglaizen, R’ Yaakov Yosef Halpert, R’ Zusha Rob (mashgiach and repairs) and R’ Yosef Chaim Rubin.\n• The eiruv is built mostly of tzuras hapesach on the electric wires along the streets. Where the wires take in the street, the street is inside; where they don’t, the street itself is outside. The map shows which.\n• Many people, especially summer and one-Shabbos visitors, don’t know the boundaries, so the eiruv asks that its map be posted in every home."
+  },
+  {
+   "id": "mg-polygon-30",
+   "fields": {
+    "mapPdf": [
+     {
+      "url": "/maps/jackson-nj-sections-1-5.pdf",
+      "label": "Jackson Eiruv map, Sections 1–5 (PDF)"
+     }
+    ]
+   },
+   "appendBoundaryNote": "From the eiruv’s map: the eiruv is under Vaad Mishmeres Eruvin Lemehadrin, supervised by Rav Yechiel Steinmetz, Dayan in Monsey, and his son Rav Chaim Meir Steinmetz. Mashgichim: R’ Mordechai Biglaizen, R’ Yaakov Yosef Halpert, R’ Zusha Rob (mashgiach and repairs) and R’ Yosef Chaim Rubin.\n• The eiruv is built mostly of tzuras hapesach on the electric wires along the streets. Where the wires take in the street, the street is inside; where they don’t, the street itself is outside. The map shows which.\n• Many people, especially summer and one-Shabbos visitors, don’t know the boundaries, so the eiruv asks that its map be posted in every home."
+  },
+  {
+   "id": "mg-rubin-1",
+   "fields": {
+    "mapPdf": [
+     {
+      "url": "/maps/jackson-nj-sections-1-5.pdf",
+      "label": "Jackson Eiruv map, Sections 1–5 (PDF)"
+     }
+    ]
+   },
+   "appendBoundaryNote": "From the eiruv’s map: the eiruv is under Vaad Mishmeres Eruvin Lemehadrin, supervised by Rav Yechiel Steinmetz, Dayan in Monsey, and his son Rav Chaim Meir Steinmetz. Mashgichim: R’ Mordechai Biglaizen, R’ Yaakov Yosef Halpert, R’ Zusha Rob (mashgiach and repairs) and R’ Yosef Chaim Rubin.\n• The eiruv is built mostly of tzuras hapesach on the electric wires along the streets. Where the wires take in the street, the street is inside; where they don’t, the street itself is outside. The map shows which.\n• Many people, especially summer and one-Shabbos visitors, don’t know the boundaries, so the eiruv asks that its map be posted in every home."
+  },
+  {
+   "id": "jl-royal-grove",
+   "fields": {
+    "mapPdf": [
+     {
+      "url": "/maps/jackson-nj-sections-1-5.pdf",
+      "label": "Jackson Eiruv map, Sections 1–5 (PDF)"
+     }
+    ]
+   },
+   "appendBoundaryNote": "From the eiruv’s map: the eiruv is under Vaad Mishmeres Eruvin Lemehadrin, supervised by Rav Yechiel Steinmetz, Dayan in Monsey, and his son Rav Chaim Meir Steinmetz. Mashgichim: R’ Mordechai Biglaizen, R’ Yaakov Yosef Halpert, R’ Zusha Rob (mashgiach and repairs) and R’ Yosef Chaim Rubin.\n• The eiruv is built mostly of tzuras hapesach on the electric wires along the streets. Where the wires take in the street, the street is inside; where they don’t, the street itself is outside. The map shows which.\n• Many people, especially summer and one-Shabbos visitors, don’t know the boundaries, so the eiruv asks that its map be posted in every home."
+  }
+ ],
+ "retire": []
+}
