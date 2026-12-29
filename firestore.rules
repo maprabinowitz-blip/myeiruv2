@@ -84,8 +84,9 @@ service cloud.firestore {
     //    admins may read the non-secret zohoStatus doc ──
     match /config/{cfgId} {
       allow read: if (isSignedIn() && request.auth.token.email == 'cron@myeiruv.org') ||
-        (isAdmin() && cfgId == 'zohoStatus');
-      allow write: if isSignedIn() && request.auth.token.email == 'cron@myeiruv.org';
+        (isAdmin() && (cfgId == 'zohoStatus' || cfgId == 'seedsApplied'));
+      allow write: if (isSignedIn() && request.auth.token.email == 'cron@myeiruv.org') ||
+        (isAdmin() && cfgId == 'seedsApplied');
     }
 
     // Default deny everything else

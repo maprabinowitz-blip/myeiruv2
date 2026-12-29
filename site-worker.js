@@ -95,6 +95,14 @@ async function seedFile(req, env) {
       const u = (((await r.json()).users || [])[0]) || {};
       ok = !!u.emailVerified && ADMIN_EMAILS.includes(String(u.email || '').toLowerCase());
     } catch (e) {}
+    // Same test the database uses: whoever the database lets read the admin-only status inbox is an admin
+    if (!ok) {
+      try {
+        const f = await fetch('https://firestore.googleapis.com/v1/projects/myer-b23f6/databases/(default)/documents/statusInbox?pageSize=1',
+          {headers: {Authorization: 'Bearer ' + tok}});
+        ok = f.ok;
+      } catch (e) {}
+    }
   }
   if (!ok) return new Response('Not found', {status: 404, headers: {'Cache-Control': 'no-store'}});
   const res = await env.ASSETS.fetch(req);
