@@ -4035,6 +4035,13 @@ function mailToStatus(){
 var _admSec='week';
 function renderAdmin(sec){
   var body=document.getElementById('admBody');
+  // The database counts the admin emails as admin only once the address is verified.
+  // A password sign-in that was never verified gets this note instead of empty admin pages.
+  var ai=window._db&&window._db.authInfo?window._db.authInfo():null;
+  if(ai&&!ai.verified&&ADMIN_EMAILS.indexOf(ai.email)>=0){
+    body.innerHTML='<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:.8rem;color:#7a5010;line-height:1.5"><strong>&#9888; Verify your email to use the admin page.</strong><br>You signed in with email and password, and '+_stEsc(ai.email)+' isn&#39;t verified yet. For safety the database only accepts a verified admin address.<br>1. Press the button below.<br>2. Open the email from MyEiruv and click its link.<br>3. Sign out of MyEiruv and sign in again.<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-navy" onclick="adminSendVerify(this)">Send verification email</button><button class="btn btn-outline" onclick="doGoogle(\'admin\')">Or sign in with Google</button></div></div>';
+    return;
+  }
   if(['week','eruvin','mail','sources','more'].indexOf(sec)>=0)_admSec=sec;
   if(sec==='mail'){renderMailAdmin(body);return;}
   if(sec==='week'){renderWeekAdmin(body);return;}
@@ -4048,13 +4055,6 @@ function renderAdmin(sec){
     var up=S.eruvin.filter(function(e){return e.status==='up';}).length,dn=S.eruvin.filter(function(e){return e.status==='down';}).length,rv=S.eruvin.filter(function(e){return e.status==='review';}).length;
     var pend=conts.filter(function(u){return u.status==='pending';});
     var fsOk=window._fsUsers&&window._fsUsers.length>0;
-    var ai=window._db&&window._db.authInfo?window._db.authInfo():null;
-    if(!fsOk&&ai&&!ai.verified&&ADMIN_EMAILS.indexOf(ai.email)>=0){
-      // Signed in with email and password, and the address isn't verified: the database doesn't count it as admin
-      fsOk=true;
-      var html0='<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:10px 13px;margin-bottom:12px;font-size:.78rem;color:#7a5010"><strong>&#9888; Admin access needs a verified sign-in.</strong> You signed in with email and password, and '+_stEsc(ai.email)+' isn&#39;t verified yet, so the database won&#39;t treat you as admin. Sign out and use <strong>Sign in with Google</strong>, or verify the address:<div style="margin-top:8px"><button class="btn btn-navy" onclick="adminSendVerify(this)">Send verification email</button></div></div>';
-      body.innerHTML=html0;return;
-    }
     var fsWarn=!fsOk?'<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:10px 13px;margin-bottom:12px;font-size:.78rem;color:#7a5010"><strong>&#9888; Firestore not connected.</strong> Zone saves won&#39;t sync to cloud. Fix Firestore rules in Firebase Console.</div>':'';
         var html=fsWarn+'<span class="adm-sec">Overview</span><div class="adm-stats"><div class="sbox"><div class="sbox-n">'+S.eruvin.length+'</div><div class="sbox-l">Zones</div></div><div class="sbox"><div class="sbox-n" style="color:var(--green)">'+up+'</div><div class="sbox-l">Up</div></div><div class="sbox"><div class="sbox-n" style="color:var(--amber)">'+rv+'</div><div class="sbox-l">Review</div></div><div class="sbox"><div class="sbox-n" style="color:var(--red)">'+dn+'</div><div class="sbox-l">Down</div></div></div>';
     html+='<div class="adm-stats" style="margin-top:6px"><div class="sbox"><div class="sbox-n">'+(S.shuls||[]).length+'</div><div class="sbox-l">Shuls</div></div><div class="sbox"><div class="sbox-n">'+users.length+'</div><div class="sbox-l">Users</div></div><div class="sbox"><div class="sbox-n">'+conts.length+'</div><div class="sbox-l">Contractors</div></div></div>';
