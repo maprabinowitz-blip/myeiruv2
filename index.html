@@ -1369,7 +1369,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1229.1407]');
+console.log('[MyEiruv build v1229.1409]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -3656,6 +3656,13 @@ function renderInboxAdmin(body,opts){
   window._db.loadInbox().then(function(list){
     if(!list){body.innerHTML='<div class="list-empty">Could not load the inbox (check database rules).</div>';return;}
     _inbox=list.sort(function(a,b){return String(b.receivedAt||'').localeCompare(String(a.receivedAt||''));}).slice(0,60);
+    // Only readings that would change the map need you. "No clear status" readings and anything over a week old don't wait.
+    _inbox.forEach(function(m){
+      if(m.state!=='pending')return;
+      var old=Date.now()-new Date(m.receivedAt||0).getTime()>7*864e5;
+      var act=(m.proposals||[]).some(function(p){return (p.status==='up'||p.status==='down')&&!p.applied;});
+      if(old)m.state='expired';else if(!act)m.state='nochange';
+    });
     if(opts.pendingOnly)_inbox=_inbox.filter(function(m){return m.state==='pending';});
     var pend=_inbox.filter(function(m){return m.state==='pending';}).length;
     if(opts.pendingOnly){
@@ -3667,7 +3674,7 @@ function renderInboxAdmin(body,opts){
     if(!_inbox.length)html+='<div class="list-empty">No status emails yet. Connect Zoho above and set each group’s sender in Groups &amp; status.</div>';
     _inbox.forEach(function(m,mi){
       var stCol={pending:'#955010',applied:'#1a7040',auto:'#1a7040',rejected:'#888',ignored:'#888'}[m.state]||'#555';
-      var stLbl={pending:'Waiting for you',applied:'Applied',auto:'Applied automatically',rejected:'Rejected',ignored:'Not a status email'}[m.state]||m.state;
+      var stLbl={nochange:'No clear status \u2014 nothing to change',expired:'Over a week old \u2014 skipped',pending:'Waiting for you',applied:'Applied',auto:'Applied automatically',rejected:'Rejected',ignored:'Not a status email'}[m.state]||m.state;
       var props=m.proposals||[];
       html+='<div class="acard" style="margin-bottom:10px">'
         +'<div style="display:flex;justify-content:space-between;gap:8px"><div style="min-width:0"><div class="acard-nm" style="overflow:hidden;text-overflow:ellipsis">'+_stEsc(m.subject||'(no subject)')+'</div>'
@@ -7311,7 +7318,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1229.1407</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1229.1409</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>

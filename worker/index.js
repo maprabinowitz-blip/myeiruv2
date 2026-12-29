@@ -983,6 +983,8 @@ Reply with JSON only, no other text:
         return {zoneId: z.id, zoneName: z.name, status: st, note: String(it.note || '').slice(0, 200)};
       });
       if (ai.is_status_email === false) doc.state = 'ignored';
+      // Nothing clear to put on the map: keep it as a record, don't ask the admin (the Friday report lists eiruvin still not confirmed)
+      else if (!doc.proposals.some(p => p.status !== 'unclear')) doc.state = 'nochange';
       // Automatic by default: every clear up/down answer goes on the map. Unclear ones wait for the admin.
       // A group can opt out (statusManual). The word check alone never applies; the free model only when the word check agrees.
       const auto = !ai.keyword && (!ai.free || ai.agrees);
