@@ -4048,6 +4048,13 @@ function renderAdmin(sec){
     var up=S.eruvin.filter(function(e){return e.status==='up';}).length,dn=S.eruvin.filter(function(e){return e.status==='down';}).length,rv=S.eruvin.filter(function(e){return e.status==='review';}).length;
     var pend=conts.filter(function(u){return u.status==='pending';});
     var fsOk=window._fsUsers&&window._fsUsers.length>0;
+    var ai=window._db&&window._db.authInfo?window._db.authInfo():null;
+    if(!fsOk&&ai&&!ai.verified&&ADMIN_EMAILS.indexOf(ai.email)>=0){
+      // Signed in with email and password, and the address isn't verified: the database doesn't count it as admin
+      fsOk=true;
+      var html0='<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:10px 13px;margin-bottom:12px;font-size:.78rem;color:#7a5010"><strong>&#9888; Admin access needs a verified sign-in.</strong> You signed in with email and password, and '+_stEsc(ai.email)+' isn&#39;t verified yet, so the database won&#39;t treat you as admin. Sign out and use <strong>Sign in with Google</strong>, or verify the address:<div style="margin-top:8px"><button class="btn btn-navy" onclick="adminSendVerify(this)">Send verification email</button></div></div>';
+      body.innerHTML=html0;return;
+    }
     var fsWarn=!fsOk?'<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:10px 13px;margin-bottom:12px;font-size:.78rem;color:#7a5010"><strong>&#9888; Firestore not connected.</strong> Zone saves won&#39;t sync to cloud. Fix Firestore rules in Firebase Console.</div>':'';
         var html=fsWarn+'<span class="adm-sec">Overview</span><div class="adm-stats"><div class="sbox"><div class="sbox-n">'+S.eruvin.length+'</div><div class="sbox-l">Zones</div></div><div class="sbox"><div class="sbox-n" style="color:var(--green)">'+up+'</div><div class="sbox-l">Up</div></div><div class="sbox"><div class="sbox-n" style="color:var(--amber)">'+rv+'</div><div class="sbox-l">Review</div></div><div class="sbox"><div class="sbox-n" style="color:var(--red)">'+dn+'</div><div class="sbox-l">Down</div></div></div>';
     html+='<div class="adm-stats" style="margin-top:6px"><div class="sbox"><div class="sbox-n">'+(S.shuls||[]).length+'</div><div class="sbox-l">Shuls</div></div><div class="sbox"><div class="sbox-n">'+users.length+'</div><div class="sbox-l">Users</div></div><div class="sbox"><div class="sbox-n">'+conts.length+'</div><div class="sbox-l">Contractors</div></div></div>';
@@ -4110,6 +4117,14 @@ function renderAdmin(sec){
   }else if(sec==='posts'){
     body.innerHTML='<span class="adm-sec">Post Announcement</span><div class="fg"><label class="lbl">Title</label><input class="fi" id="annT" placeholder="e.g. Brooklyn Eiruv Update"></div><div class="fg"><label class="lbl">Message</label><textarea class="fi" id="annB" rows="3" style="resize:vertical;min-height:60px"></textarea></div><button class="btn btn-navy btn-full" onclick="postAnn()">Post to All Users</button>';
   }
+}
+function adminSendVerify(btn){
+  if(!window._db||!window._db.sendVerify)return;
+  btn.disabled=true;
+  window._db.sendVerify().then(function(ok){
+    toast(ok?'Verification email sent. Open the link, then sign out and back in.':'Could not send it. Use Sign in with Google instead.',ok?'ok':'err');
+    btn.disabled=false;
+  });
 }
 function adminAddShul(){
   var name=document.getElementById('addShulName').value.trim(),city=document.getElementById('addShulCity').value.trim();
@@ -6765,7 +6780,7 @@ import {
   getDocs, getDoc, setDoc, deleteDoc, updateDoc, query, where
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import {
-  getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged, sendPasswordResetEmail,
+  getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged, sendPasswordResetEmail, sendEmailVerification,
   createUserWithEmailAndPassword, signInWithEmailAndPassword
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
@@ -6930,6 +6945,14 @@ window._db = {
       console.error("[Firestore] saveZone FAILED:", e.code, e.message);
       return false;
     }
+  },
+  /* Is the signed-in account's email verified? The database treats the admin emails as admin only when it is. */
+  authInfo() {
+    const u = auth.currentUser;
+    return u ? {email: (u.email || '').toLowerCase(), verified: !!u.emailVerified, google: (u.providerData || []).some(p => p.providerId === 'google.com')} : null;
+  },
+  async sendVerify() {
+    try { if (!auth.currentUser) return false; await sendEmailVerification(auth.currentUser); return true; } catch (e) { console.error('sendVerify:', e); return false; }
   },
   async idToken() {
     try { return auth.currentUser ? await auth.currentUser.getIdToken() : ''; } catch(e) { return ''; }
