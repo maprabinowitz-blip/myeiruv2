@@ -1369,7 +1369,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1229.1422]');
+console.log('[MyEiruv build v1229.1423]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -2177,21 +2177,31 @@ function startRoute(){
     toast('Now enter your destination');
   }
 }
+var _locLast=null;
 function useMyLoc(){
   if(!navigator.geolocation){toast('Location not supported by your browser','err');return;}
-  toast('Getting your location…');
-  navigator.geolocation.getCurrentPosition(
-    function(p){
-      var lng=p.coords.longitude,lat=p.coords.latitude;
-      fetch('https://api.mapbox.com/geocoding/v5/mapbox.places/'+lng+','+lat+'.json?access_token='+TOKEN+'&limit=1')
-        .then(function(r){return r.json();})
-        .then(function(d){
-          var label=(d.features&&d.features[0]&&d.features[0].place_name)||lat.toFixed(4)+', '+lng.toFixed(4);
-          document.getElementById('addrInput').value=label;
-          checkPoint(lng,lat,label);
-        }).catch(function(){checkPoint(lng,lat,lat.toFixed(4)+', '+lng.toFixed(4));});
-    },
-    function(err){
+  var shown=false;
+  var show=function(p){
+    var lng=p.coords.longitude,lat=p.coords.latitude;_locLast=p;
+    document.getElementById('addrInput').value='My location';
+    checkPoint(lng,lat,lat.toFixed(4)+', '+lng.toFixed(4));shown=true;
+    // The street name fills in afterwards; it doesn't hold up the answer
+    fetch('https://api.mapbox.com/geocoding/v5/mapbox.places/'+lng+','+lat+'.json?access_token='+TOKEN+'&limit=1')
+      .then(function(r){return r.json();}).then(function(d){var f=d.features&&d.features[0];if(f&&S.lastCoords&&S.lastCoords[0]===lng)document.getElementById('addrInput').value=f.place_name;}).catch(function(){});
+  };
+  // A fix from the last 2 minutes answers at once
+  if(_locLast&&Date.now()-_locLast.timestamp<120000){show(_locLast);return;}
+  toast('Getting your location\u2026');
+  // Quick fix first; then GPS if the quick one was rough
+  navigator.geolocation.getCurrentPosition(function(p){
+    show(p);
+    if(p.coords.accuracy>80)navigator.geolocation.getCurrentPosition(function(q){if(q.coords.accuracy<p.coords.accuracy)show(q);},function(){},{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+  },function(){
+    if(shown)return;
+    navigator.geolocation.getCurrentPosition(show,useMyLocErr,{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
+  },{enableHighAccuracy:false,timeout:4000,maximumAge:300000});
+}
+var useMyLocErr=function(err){
       var msg='Could not get location';
       if(err.code===1)msg='Location denied — please allow location in your browser settings';
       else if(err.code===2)msg='Location unavailable — check your GPS or network';
@@ -2212,10 +2222,7 @@ function useMyLoc(){
         hint.textContent=msg+'. Try typing your address instead.';
       }
       setTimeout(function(){if(hint)hint.textContent='';},8000);
-    },
-    {enableHighAccuracy:true, timeout:10000, maximumAge:60000}
-  );
-}
+    };
 function useMyLocRoute(){
   if(!navigator.geolocation)return;
   navigator.geolocation.getCurrentPosition(
@@ -5773,6 +5780,9 @@ function _seedState(u){   // 'done' | 'todo' | 'blocked' (a zone it changes isn'
     var cur=have[z.id];if(!cur){todo=true;return;}
     ['group','statusUrl','supervision','hotline','statusEmailFrom'].forEach(function(k){if(z[k]!=null&&J(cur[k])!==J(z[k]))todo=true;});
     if((z.noteLines||[]).length>(cur.noteLines||[]).length)todo=true;
+    if(z.publicOk!=null&&!!cur.publicOk!==!!z.publicOk)todo=true;
+    if((z.exclusions||[]).length>(cur.exclusions||[]).length)todo=true;
+    if(z.name&&cur.name!==z.name)todo=true;
   });
   _expandPatches(u.patches,have).forEach(function(p){
     var cur=have[p.id];
@@ -7320,7 +7330,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1229.1422</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1229.1423</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
