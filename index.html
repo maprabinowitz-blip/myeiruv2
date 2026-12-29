@@ -1359,7 +1359,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1228.2006]');
+console.log('[MyEiruv build v1228.2108]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -6515,7 +6515,7 @@ function shulsInZoneHtml(e){
   var h='<div style="margin:12px 0 4px;padding-top:10px;border-top:1px solid var(--border)">'
     +'<div style="font-weight:700;font-size:.82rem;color:var(--navy);margin-bottom:6px">🕍 Shuls in this eiruv'+(list.length?' ('+list.length+')':'')+'</div>';
   if(!list.length){
-    return h+'<div style="font-size:.74rem;color:var(--muted)">No shuls listed here yet. <a style="color:var(--blue);cursor:pointer" onclick="openShulSuggest(\'\',\''+_esc(e.id)+'\')">Add a shul</a></div></div>';
+    return h+'<div style="font-size:.74rem;color:var(--muted)">No shuls listed here yet.</div></div>';
   }
   list.forEach(function(s,i){
     h+='<div class="shul-row" style="padding:7px 0;border-bottom:1px solid #eef1f6'+(i>=6?';display:none" data-more="1':'')+'">'
@@ -6528,7 +6528,7 @@ function shulsInZoneHtml(e){
       +'</div>';
   });
   if(list.length>6)h+='<a style="display:block;font-size:.72rem;color:var(--blue);cursor:pointer;margin-top:6px" onclick="this.parentNode.querySelectorAll(\'[data-more]\').forEach(function(r){r.style.display=\'\';});this.remove()">Show all '+list.length+' shuls</a>';
-  h+='<div style="font-size:.66rem;color:var(--muted);margin-top:6px">Shabbos times change with the seasons and for Yom Tov. Always confirm with the shul. <a style="color:var(--blue);cursor:pointer" onclick="openShulSuggest(\'\',\''+_esc(e.id)+'\')">Add a shul</a></div>';
+  h+='<div style="font-size:.66rem;color:var(--muted);margin-top:6px">Shabbos times change with the seasons and for Yom Tov. Always confirm with the shul.</div>';
   return h+'</div>';
 }
 function flyToShul(id){
@@ -7218,7 +7218,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1228.2006</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1228.2108</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
