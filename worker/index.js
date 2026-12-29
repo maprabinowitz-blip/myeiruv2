@@ -28,7 +28,7 @@ export default {
     // money or sends mail checks the caller here.
     const authTok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '') || body.idToken || '';
 
-    if (action === 'zoho-connect' || action === 'zoho-poll' || action === 'status-poll' || action === 'web-test' || action === 'friday-check' || action === 'friday-report' || action === 'mail-list' || action === 'mail-read' || action === 'mail-to-status' || action === 'mail-send' || action === 'eruv-directory' || action === 'map-find') {
+    if (action === 'zoho-connect' || action === 'zoho-poll' || action === 'status-poll' || action === 'web-test' || action === 'friday-check' || action === 'friday-report' || action === 'shul-suggestions' || action === 'shul-suggestion-done' || action === 'mail-list' || action === 'mail-read' || action === 'mail-to-status' || action === 'mail-send' || action === 'eruv-directory' || action === 'map-find') {
       const who = await verifyAdmin(env, body.idToken);
       if (!who) return json({error: 'Sign in as an admin first.'}, 403, allow);
       try {
@@ -36,6 +36,8 @@ export default {
         if (action === 'zoho-connect') r = await zohoConnect(env, String(body.code || '').trim(), who);
         else if (action === 'friday-check') r = await fridayCrossCheck(env, true);
         else if (action === 'friday-report') r = await fridayReport(env, true);
+        else if (action === 'shul-suggestions') r = await shulSuggestions(env);
+        else if (action === 'shul-suggestion-done') r = await shulSuggestionDone(env, String(body.id || ''));
         else if (action === 'mail-list') r = await mailList(env, Number(body.limit) || 40, String(body.folder || 'inbox'));
         else if (action === 'mail-read') r = await mailRead(env, String(body.id || ''), String(body.folderId || ''));
         else if (action === 'map-find') r = await mapFind(String(body.url || ''));
@@ -50,6 +52,12 @@ export default {
         } else r = await pollZoho(env, true);
         return json(r, r.ok ? 200 : 400, allow);
       } catch (e) { return json({ok: false, error: String(e && e.message || e)}, 500, allow); }
+    }
+
+    // Visitors send Shabbos times or a missing shul; kept for the admin to check
+    if (action === 'shul-suggest') {
+      try { const r = await shulSuggest(env, body, req); return json(r, r.ok ? 200 : 400, allow); }
+      catch (e) { return json({ok: false, error: 'Could not send right now. Please try again later.'}, 500, allow); }
     }
 
     if (action === 'anthropic') {
@@ -1542,4 +1550,53 @@ ${sec('No online source', rows.noSource, 'Phone only or nothing online. These al
     body: JSON.stringify({sender: {name: 'MyEiruv', email: 'noreply@myeiruv.org'}, to: [{email: to}],
       subject: `MyEiruv Friday report: ${up}/${total} confirmed up` + (rows.down.length ? `, ${rows.down.length} down` : ''), htmlContent: html})});
   return {ok: r.ok, sentTo: to, up, total, notYet: rows.notYet.length, noPost: rows.noPost.length, noSource: rows.noSource.length, down: rows.down.length, error: r.ok ? '' : 'Brevo ' + r.status};
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Shul submissions: kept in config/shulSuggestions (the cron account's area), shown to the admin.
+   ══════════════════════════════════════════════════════════════════════════ */
+const SHUL_FIELDS = ['friMincha', 'shacharis', 'mincha', 'maariv', 'notes', 'source'];
+function _cut(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n); }
+async function shulSuggest(env, body, req) {
+  const ip = req.headers.get('CF-Connecting-IP') || 'x';
+  const key = new Request('https://api.myeiruv.org/__shul-rate/' + encodeURIComponent(ip));
+  if (await caches.default.match(key)) return {ok: false, error: 'Please wait a minute before sending another.'};
+  const times = {};
+  for (const k of SHUL_FIELDS) { const v = _cut(body.times && body.times[k], 160); if (v) times[k] = v; }
+  const item = {id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(),
+    shulId: _cut(body.shulId, 80), shulName: _cut(body.shulName, 120), address: _cut(body.address, 160), nusach: _cut(body.nusach, 40),
+    zoneId: _cut(body.zoneId, 80), zoneName: _cut(body.zoneName, 120), from: _cut(body.from, 120), times};
+  if (!item.shulName) return {ok: false, error: 'Please enter the shul name.'};
+  if (!Object.keys(times).filter(k => k !== 'source').length) delete times.source;
+  if (!Object.keys(times).length && item.shulId) return {ok: false, error: 'Please fill in at least one time.'};
+  const token = await cronToken(env);
+  if (!token) return {ok: false, error: 'Could not send right now. Please try again later.'};
+  const cur = (await fsGet(env, 'config/shulSuggestions', token)) || {};
+  const items = (Array.isArray(cur.items) ? cur.items : []).filter(x => !x.done).slice(-199);
+  items.push(item);
+  const ok = await fsPatch(env, 'config/shulSuggestions', {items}, token);
+  if (!ok) return {ok: false, error: 'Could not send right now. Please try again later.'};
+  await caches.default.put(key, new Response('1', {headers: {'Cache-Control': 'max-age=60'}}));
+  if (env.BREVO_KEY) {
+    const lines = Object.entries(times).map(([k, v]) => `${k}: ${v}`).join('<br>');
+    fetch('https://api.brevo.com/v3/smtp/email', {method: 'POST', headers: {'Content-Type': 'application/json', 'api-key': env.BREVO_KEY},
+      body: JSON.stringify({sender: {name: 'MyEiruv', email: 'noreply@myeiruv.org'}, to: [{email: env.ADMIN_EMAIL || 'info@myeiruv.org'}],
+        subject: `Shul ${item.shulId ? 'times' : 'added'}: ${item.shulName}`,
+        htmlContent: `<p><b>${item.shulName}</b>${item.address ? ' · ' + item.address : ''}${item.zoneName ? ' · ' + item.zoneName : ''}</p><p>${lines || '(no times)'}</p><p>From: ${item.from || 'no email'}</p><p>Review it in MyEiruv → Admin → Shuls.</p>`})}).catch(() => {});
+  }
+  return {ok: true};
+}
+async function shulSuggestions(env) {
+  const token = await cronToken(env);
+  if (!token) return {ok: false, error: 'The site could not sign in to its database.'};
+  const cur = (await fsGet(env, 'config/shulSuggestions', token)) || {};
+  return {ok: true, items: (Array.isArray(cur.items) ? cur.items : []).filter(x => !x.done).reverse()};
+}
+async function shulSuggestionDone(env, id) {
+  const token = await cronToken(env);
+  if (!token) return {ok: false, error: 'The site could not sign in to its database.'};
+  const cur = (await fsGet(env, 'config/shulSuggestions', token)) || {};
+  const items = (Array.isArray(cur.items) ? cur.items : []).filter(x => x.id !== id);
+  return {ok: await fsPatch(env, 'config/shulSuggestions', {items}, token)};
 }
