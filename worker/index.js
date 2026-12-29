@@ -9,7 +9,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, {status:204, headers:{
       'Access-Control-Allow-Origin': allow||ALLOWED[0],
       'Access-Control-Allow-Methods': 'POST,OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type,X-Action',
+      'Access-Control-Allow-Headers': 'Content-Type,X-Action,Authorization',
       'Vary':'Origin'
     }});
 
@@ -23,6 +23,10 @@ export default {
 
     let body; try{body=await req.json();}catch{return json({error:'bad json'},400,allow);}
     const action = req.headers.get('X-Action')||'anthropic';
+    // Who is calling: the signed-in Firebase user, from "Authorization: Bearer <idToken>" (or body.idToken).
+    // The Origin header alone proves nothing (any script can send it), so every action that spends
+    // money or sends mail checks the caller here.
+    const authTok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '') || body.idToken || '';
 
     if (action === 'zoho-connect' || action === 'zoho-poll' || action === 'status-poll' || action === 'web-test' || action === 'friday-check' || action === 'friday-report' || action === 'mail-list' || action === 'mail-read' || action === 'mail-to-status' || action === 'mail-send' || action === 'eruv-directory' || action === 'map-find') {
       const who = await verifyAdmin(env, body.idToken);
@@ -49,25 +53,27 @@ export default {
     }
 
     if (action === 'anthropic') {
+      // Zone builder only: admins and approved contractors
+      const who = await callerInfo(env, authTok);
+      if (!who.admin && !who.contractor) return json({error: 'Sign in as an admin or contractor first.'}, 403, allow);
+      const req2 = {
+        model: AI_MODELS.includes(body.model) ? body.model : AI_MODELS[0],
+        max_tokens: Math.min(Number(body.max_tokens) || 1024, 4000),
+        messages: Array.isArray(body.messages) ? body.messages : []
+      };
+      if (body.system) req2.system = body.system;
       const res = await fetch('https://api.anthropic.com/v1/messages',{
         method:'POST', headers:{'Content-Type':'application/json','x-api-key':env.ANTHROPIC_KEY,'anthropic-version':'2023-06-01'},
-        body:JSON.stringify(body)
+        body:JSON.stringify(req2)
       });
       return cors(await res.text(), res.status, allow);
-    }
-
-    if (action === 'mapbox-directions') {
-      const {pts} = body;
-      const url = `https://api.mapbox.com/directions/v5/mapbox/walking/${pts}?overview=full&geometries=geojson&steps=true&alternatives=true&access_token=${env.MAPBOX_KEY}`;
-      const res = await fetch(url);
-      const data = await res.json();
-      // If only 1 route returned (waypoint suppresses alternatives), try without waypoint too
-      return cors(JSON.stringify(data), res.status, allow);
     }
 
     if (action === 'kml-proxy') {
       // Fetch KML from Google My Maps — browser can't do this due to CORS.
       // Google often returns a KMZ (zip) even with forcekml=1, so unzip if needed.
+      const who = await callerInfo(env, authTok);
+      if (!who.admin && !who.contractor) return json({error: 'Sign in as an admin or contractor first.'}, 403, allow);
       const { mid } = body;
       if (!mid) return json({error:'mid required'},400,allow);
       try {
@@ -102,33 +108,37 @@ export default {
       return json({error:'no landmark source available'},502,allow);
     }
 
-    if (action === 'google-routes') {
-      const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{
-        method:'POST', headers:{
-          'Content-Type':'application/json',
-          'X-Goog-Api-Key': env.GOOGLE_ROUTES_KEY,
-          'X-Goog-FieldMask': 'routes.polyline,routes.distanceMeters,routes.duration,routes.legs.steps,routes.routeLabels'
-        },
-        body:JSON.stringify(body)
-      });
-      return cors(await res.text(), res.status, allow);
-    }
-
     if (action === 'brevo-send') {
-      const {to,toName,eruvName,eruvCity,status,note,donateUrl,timestamp} = body;
+      const who = await callerInfo(env, authTok);
+      if (!who.email) return json({error: 'Sign in first.'}, 403, allow);
+      const to = String(body.to || '').trim().toLowerCase();
+      if (!to) return json({error: 'to required'}, 400, allow);
+      // Visitors may only send mail to themselves (welcome, alert confirmation) or to the admin
+      // (new contractor application). Admins and approved contractors send status alerts to subscribers.
+      if (!who.admin && !who.contractor && to !== who.email && !ADMIN_NOTIFY.includes(to))
+        return json({error: 'not allowed'}, 403, allow);
+      const toName = esc(body.toName), eruvName = esc(body.eruvName), eruvCity = esc(body.eruvCity),
+        status = String(body.status || ''), note = esc(body.note), timestamp = esc(body.timestamp);
+      const donateUrl = /^https:\/\/[^\s"<>]+$/i.test(String(body.donateUrl || '')) ? esc(body.donateUrl) : '';
       const sl = {up:'✅ Up & Kosher',review:'⚠️ Under Review',down:'❌ Down'};
       const sc = {up:'#16a05a',review:'#d97706',down:'#d03030'};
       const db = donateUrl?`<p><a href="${donateUrl}" style="background:#c8923a;color:#fff;padding:8px 18px;border-radius:6px;text-decoration:none;font-weight:600">❤️ Support This Eiruv</a></p>`:'';
-      const html = `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;background:#f4f6fb;margin:0"><div style="max-width:560px;margin:32px auto;background:#fff;border-radius:12px;overflow:hidden"><div style="background:linear-gradient(135deg,#0a1628,#1a3055);padding:28px 32px"><div style="color:#fff;font-size:22px;font-weight:700">MyEiruv</div><div style="color:rgba(255,255,255,.6);font-size:12px;letter-spacing:2px;text-transform:uppercase;margin-top:4px">Eiruv Status Alert</div></div><div style="padding:28px 32px"><h2 style="color:#0f1f38;margin:0 0 4px">${eruvName}</h2><p style="color:#6b7a99;font-size:14px;margin:0 0 20px">${eruvCity||''}</p><div style="background:#f4f6fb;border-radius:10px;padding:18px 20px;border-left:4px solid ${sc[status]||'#666'}"><div style="font-size:18px;font-weight:700;color:${sc[status]||'#666'}">${sl[status]||status}</div>${note?`<p style="color:#444;font-size:14px;margin:8px 0 0;white-space:pre-line">${note}</p>`:''}</div>${timestamp?`<p style="color:#a8b4cc;font-size:12px;margin-top:12px">Updated: ${timestamp}</p>`:''}${db}<div style="margin-top:24px;padding-top:18px;border-top:1px solid #e2e7f0"><a href="https://myeiruv.org" style="color:#2563b0;font-size:13px;text-decoration:none">View on MyEiruv →</a></div></div></div></body></html>`;
+      const html = `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;background:#f4f6fb;margin:0"><div style="max-width:560px;margin:32px auto;background:#fff;border-radius:12px;overflow:hidden"><div style="background:linear-gradient(135deg,#0a1628,#1a3055);padding:28px 32px"><div style="color:#fff;font-size:22px;font-weight:700">MyEiruv</div><div style="color:rgba(255,255,255,.6);font-size:12px;letter-spacing:2px;text-transform:uppercase;margin-top:4px">Eiruv Status Alert</div></div><div style="padding:28px 32px"><h2 style="color:#0f1f38;margin:0 0 4px">${eruvName}</h2><p style="color:#6b7a99;font-size:14px;margin:0 0 20px">${eruvCity||''}</p><div style="background:#f4f6fb;border-radius:10px;padding:18px 20px;border-left:4px solid ${sc[status]||'#666'}"><div style="font-size:18px;font-weight:700;color:${sc[status]||'#666'}">${sl[status]||esc(status)}</div>${note?`<p style="color:#444;font-size:14px;margin:8px 0 0;white-space:pre-line">${note}</p>`:''}</div>${timestamp?`<p style="color:#a8b4cc;font-size:12px;margin-top:12px">Updated: ${timestamp}</p>`:''}${db}<div style="margin-top:24px;padding-top:18px;border-top:1px solid #e2e7f0"><a href="https://myeiruv.org" style="color:#2563b0;font-size:13px;text-decoration:none">View on MyEiruv →</a></div></div></div></body></html>`;
       const res = await fetch('https://api.brevo.com/v3/smtp/email',{
         method:'POST', headers:{'Content-Type':'application/json','api-key':env.BREVO_KEY},
-        body:JSON.stringify({sender:{name:'MyEiruv',email:'noreply@myeiruv.org'},to:[{email:to,name:toName||to}],subject:`${eruvName} — ${sl[status]||status}`,htmlContent:html})
+        body:JSON.stringify({sender:{name:'MyEiruv',email:'noreply@myeiruv.org'},to:[{email:to,name:String(body.toName||to)}],subject:`${String(body.eruvName||'').slice(0,150)} — ${sl[status]||esc(status)}`,htmlContent:html})
       });
       return cors(await res.text(), res.status, allow);
     }
 
     if (action === 'user-message') {
-      const {to, fromName, fromEmail, fromPhone, eruvName, message} = body;
+      const who = await callerInfo(env, authTok);
+      if (!who.email) return json({error: 'Sign in first.'}, 403, allow);
+      const to = String(body.to || '').trim().toLowerCase();
+      const cts = await approvedContractors(env);
+      if (!cts.has(to) && !ADMIN_NOTIFY.includes(to)) return json({error: 'not allowed'}, 403, allow);
+      const fromEmail = esc(who.email), fromName = esc(body.fromName || who.email), fromPhone = esc(body.fromPhone),
+        eruvName = esc(body.eruvName), message = esc(body.message).replace(/\n/g, '<br>');
       const html = `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;background:#f4f6fb;margin:0">
 <div style="max-width:560px;margin:32px auto;background:#fff;border-radius:12px;overflow:hidden">
 <div style="background:linear-gradient(135deg,#0a1628,#1a3055);padding:24px 32px">
@@ -148,7 +158,7 @@ export default {
     <div style="font-size:14px;color:#333;line-height:1.6;">${message}</div>
   </div>
   <div style="margin-top:20px;padding-top:16px;border-top:1px solid #e2e7f0">
-    <a href="mailto:${fromEmail}?subject=Re: ${encodeURIComponent(eruvName)}" style="display:inline-block;background:#1a3055;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-size:13px;font-weight:600;">↩ Reply to ${fromName}</a>
+    <a href="mailto:${fromEmail}?subject=Re: ${encodeURIComponent(String(body.eruvName || ''))}" style="display:inline-block;background:#1a3055;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-size:13px;font-weight:600;">↩ Reply to ${fromName}</a>
   </div>
 </div></div></body></html>`;
       const res = await fetch('https://api.brevo.com/v3/smtp/email', {
@@ -156,40 +166,9 @@ export default {
         body:JSON.stringify({
           sender:{name:'MyEiruv',email:'noreply@myeiruv.org'},
           to:[{email:to}],
-          subject:`New message from ${fromName} re: ${eruvName}`,
+          replyTo:{email: who.email},
+          subject:`New message from ${String(body.fromName || who.email).slice(0,80)} re: ${String(body.eruvName || '').slice(0,120)}`,
           htmlContent:html
-        })
-      });
-      return cors(await res.text(), res.status, allow);
-    }
-
-    if (action === 'twilio-sms') {
-      const {to,message} = body;
-      let phone = to.replace(/\D/g,'');
-      if(phone.length===10) phone='+1'+phone;
-      else if(!phone.startsWith('+')) phone='+'+phone;
-      const creds = btoa(`${env.TWILIO_SID}:${env.TWILIO_TOKEN}`);
-      const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_SID}/Messages.json`,{
-        method:'POST', headers:{'Authorization':`Basic ${creds}`,'Content-Type':'application/x-www-form-urlencoded'},
-        body:`From=${encodeURIComponent(env.TWILIO_FROM)}&To=${encodeURIComponent(phone)}&Body=${encodeURIComponent(message)}`
-      });
-      return cors(await res.text(), res.status, allow);
-    }
-
-    if (action === 'brevo-sms') {
-      // Uses the same BREVO_KEY as email — no separate account needed.
-      // Requires: Brevo dashboard > Transactional > SMS > enabled + sender name registered.
-      const {to,message} = body;
-      let phone = to.replace(/\D/g,'');
-      if(phone.length===10) phone='1'+phone; // Brevo wants no leading +, country code included
-      const res = await fetch('https://api.brevo.com/v3/transactionalSMS/sms',{
-        method:'POST',
-        headers:{'Content-Type':'application/json','api-key':env.BREVO_KEY},
-        body:JSON.stringify({
-          sender: env.BREVO_SMS_SENDER || 'MyEiruv',
-          recipient: phone,
-          content: message,
-          type: 'transactional'
         })
       });
       return cors(await res.text(), res.status, allow);
@@ -235,13 +214,44 @@ const BOUNDARY_WATCH_CRON = '0 22 * * THU';
 const ZOHO_CRON_FAST = '*/15 * * * THU,FRI';
 const ZOHO_CRON_DAILY = '30 14 * * SUN,MON,TUE,WED,SAT';
 
+/* ── Who is calling ─────────────────────────────────────────────────────────
+   Admins: these Google accounts, and only once Google has verified the address.
+   Contractors: an approved entry in the contractors collection (written by admins only). */
+const ADMIN_EMAILS = ['maprabinowitz@gmail.com', 'myeiruv@gmail.com'];
+const ADMIN_NOTIFY = ['maprabinowitz@gmail.com', 'myeiruv@gmail.com', 'info@myeiruv.org'];
+const AI_MODELS = ['claude-sonnet-4-6', 'claude-haiku-4-5-20251001'];
+async function callerInfo(env, idToken) {
+  const out = {email: '', verified: false, admin: false, contractor: false};
+  if (!idToken || !env.FIREBASE_KEY) return out;
+  try {
+    const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${env.FIREBASE_KEY}`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({idToken})
+    });
+    const u = (((await r.json()).users || [])[0]) || {};
+    out.email = String(u.email || '').toLowerCase();
+    out.verified = !!u.emailVerified;
+    out.admin = out.verified && ADMIN_EMAILS.includes(out.email);
+    out.contractor = !!out.email && (await approvedContractors(env)).has(out.email);
+  } catch (e) {}
+  return out;
+}
+let _cts = {at: 0, set: new Set()};
+async function approvedContractors(env) {
+  if (Date.now() - _cts.at < 60e3) return _cts.set;
+  try {
+    const list = await fsListAll(env, 'contractors', '');
+    _cts = {at: Date.now(), set: new Set(list.filter(c => c.status === 'approved').map(c => String(c.id || c.email || '').toLowerCase()))};
+  } catch (e) {}
+  return _cts.set;
+}
+
 function json(obj,status,origin){return cors(JSON.stringify(obj),status,origin);}
 function cors(body,status,origin){
   return new Response(body,{status:status||200,headers:{
     'Content-Type':'application/json',
     'Access-Control-Allow-Origin':origin||'https://myeiruv.org',
     'Access-Control-Allow-Methods':'POST,OPTIONS',
-    'Access-Control-Allow-Headers':'Content-Type,X-Action',
+    'Access-Control-Allow-Headers':'Content-Type,X-Action,Authorization',
     'Vary':'Origin'
   }});
 }
@@ -1425,9 +1435,11 @@ function _roundDeep(v) {
   return v;
 }
 async function _allPublicZones(env) {
+  const token = await cronToken(env);
+  if (!token) throw new Error('database sign-in failed: ' + _cronWhy);
   const out = []; let page = '';
   for (let i = 0; i < 20; i++) {
-    const r = await fetch(`${FS_BASE}/zones?pageSize=300${page ? '&pageToken=' + encodeURIComponent(page) : ''}&key=${env.FIREBASE_KEY}`);
+    const r = await fetch(`${FS_BASE}/zones?pageSize=300${page ? '&pageToken=' + encodeURIComponent(page) : ''}&key=${env.FIREBASE_KEY}`, {headers: {Authorization: `Bearer ${token}`}});
     if (!r.ok) throw new Error('Firestore ' + r.status);
     const d = await r.json();
     for (const doc of (d.documents || [])) {

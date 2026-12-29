@@ -2,7 +2,10 @@
    its own title, description and summary so search engines can find it. Also serves
    /sitemap.xml and /robots.txt. Everything else is the plain static site. */
 const SITE = 'https://myeiruv.org';
-const FS = 'https://firestore.googleapis.com/v1/projects/myer-b23f6/databases/(default)/documents/zones';
+const API_ZONES = 'https://api.myeiruv.org/zones';
+// Firebase web key (public by design; the same one index.html uses), only to check who is signed in
+const FIREBASE_KEY = 'AIzaSyDb-IDT2L4EVq8MiL4rG08IwevrZ4_Fd14';
+const ADMIN_EMAILS = ['maprabinowitz@gmail.com', 'myeiruv@gmail.com'];
 const TTL = 120; // seconds the zone list is kept at the edge
 
 export default {
@@ -11,9 +14,11 @@ export default {
     const path = url.pathname.replace(/\/+$/, '') || '/';
     try {
       if (path === '/robots.txt') return text(`User-agent: *\nAllow: /\nDisallow: /seed/\nDisallow: /worker/\nSitemap: ${SITE}/sitemap.xml\n`, 'text/plain');
-      if (path === '/sitemap.xml') return await sitemap(ctx);
+      if (path === '/sitemap.xml') return await sitemap(env, ctx);
+      // One-time update files (some hold maps that are not public yet): admins only
+      if (path.startsWith('/seed/')) return await seedFile(req, env);
       const wm = path.match(/^\/widget\/([^/]+)$/);
-      if (wm) return await widget(ctx, decodeURIComponent(wm[1]), url.searchParams);
+      if (wm) return await widget(env, ctx, decodeURIComponent(wm[1]), url.searchParams);
       const cm = path.match(/^\/city\/([^/]+)$/);
       if (cm) return await cityPage(req, env, ctx, decodeURIComponent(cm[1]));
       const m = path.match(/^\/(eiruv|eruv)\/([^/]+)$/);
@@ -55,31 +60,46 @@ function hidden(z) {
   let n = 0; for (const c of cs) if (inBox(c)) n++;
   return n > cs.length / 2;
 }
-async function zones(ctx) {
-  const key = new Request(`${SITE}/__zones-index?v=1`);
+async function zones(env, ctx) {
+  const key = new Request(`${SITE}/__zones-index?v=2`);
   const cache = caches.default;
   const hit = await cache.match(key);
   if (hit) return hit.json();
-  const out = []; let page = '';
-  for (let i = 0; i < 20; i++) {
-    const r = await fetch(`${FS}?pageSize=300${page ? '&pageToken=' + encodeURIComponent(page) : ''}`);
-    if (!r.ok) throw new Error('zones ' + r.status);
-    const d = await r.json();
-    for (const doc of (d.documents || [])) {
-      const z = {id: doc.name.split('/').pop()};
-      for (const [k, v] of Object.entries(doc.fields || {})) z[k] = fromFs(v);
-      if (z._deleted || hidden(z)) continue;
-      const cs = (z.coords || []).map(c => c && c.g !== undefined ? [c.g, c.a] : c).filter(Boolean);
-      if (!cs.length) continue;
-      out.push({id: z.id, name: z.name || z.id, city: z.city || '', center: Array.isArray(z.center) ? z.center : cs[0],
-        status: z.status || '', statusAt: z.statusAt || '', statusMode: z.statusMode || '', note: String(z.note || '').slice(0, 300), statusUrl: z.statusUrl || '', hotline: z.hotline || '', supervision: z.supervision || '',
-        group: z.group || '', notes: String(z.boundaryNotes || '').slice(0, 1500), updated: z.statusAt || z.updatedAt || ''});
-    }
-    if (!d.nextPageToken) break; page = d.nextPageToken;
+  // The public list from the API worker already leaves out hidden zones and admin-only fields.
+  // The database itself is no longer open to the public.
+  const r = env.API ? await env.API.fetch(new Request(API_ZONES)) : await fetch(API_ZONES);
+  if (!r.ok) throw new Error('zones ' + r.status);
+  const d = await r.json();
+  const out = [];
+  for (const z of (d.zones || [])) {
+    if (z._deleted || hidden(z)) continue;
+    const cs = (z.coords || []).map(c => c && c.g !== undefined ? [c.g, c.a] : c).filter(Boolean);
+    if (!cs.length) continue;
+    out.push({id: z.id, name: z.name || z.id, city: z.city || '', center: Array.isArray(z.center) ? z.center : cs[0],
+      status: z.status || '', statusAt: z.statusAt || '', statusMode: z.statusMode || '', note: String(z.note || '').slice(0, 300), statusUrl: z.statusUrl || '', hotline: z.hotline || '', supervision: z.supervision || '',
+      group: z.group || '', notes: String(z.boundaryNotes || '').slice(0, 1500), updated: z.statusAt || z.updatedAt || ''});
   }
   const res = new Response(JSON.stringify(out), {headers: {'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${TTL}`}});
   ctx.waitUntil(cache.put(key, res.clone()));
   return out;
+}
+/* /seed/<file>.json: served only to a signed-in admin (Authorization: Bearer <Firebase idToken>) */
+async function seedFile(req, env) {
+  const tok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  let ok = false;
+  if (tok) {
+    try {
+      const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_KEY}`, {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({idToken: tok})
+      });
+      const u = (((await r.json()).users || [])[0]) || {};
+      ok = !!u.emailVerified && ADMIN_EMAILS.includes(String(u.email || '').toLowerCase());
+    } catch (e) {}
+  }
+  if (!ok) return new Response('Not found', {status: 404, headers: {'Cache-Control': 'no-store'}});
+  const res = await env.ASSETS.fetch(req);
+  const h = new Headers(res.headers); h.set('Cache-Control', 'no-store');
+  return new Response(res.body, {status: res.status, headers: h});
 }
 /* Same page names as the app (index.html _slug / _zoneSlugs) */
 function slug(s) {
@@ -100,8 +120,8 @@ function slugs(list) {
   return {byId, bySlug};
 }
 
-async function sitemap(ctx) {
-  const list = await zones(ctx), {byId} = slugs(list);
+async function sitemap(env, ctx) {
+  const list = await zones(env, ctx), {byId} = slugs(list);
   const urls = [`${SITE}/`, `${SITE}/privacy.html`, `${SITE}/terms.html`]
     .concat(list.map(z => `${SITE}/eiruv/${byId[z.id]}`))
     .concat(Object.keys(cities(list)).map(c => `${SITE}/city/${c}`));
@@ -112,7 +132,7 @@ async function sitemap(ctx) {
 
 const STATUS_WORD = {up: 'Up', down: 'Down', review: 'Under review'};
 async function eiruvPage(req, env, ctx, raw) {
-  const list = await zones(ctx), sl = slugs(list);
+  const list = await zones(env, ctx), sl = slugs(list);
   const want = raw.toLowerCase();
   const z = sl.bySlug[slug(raw)] || list.find(x => x.id === raw) || list.find(x => (x.name || '').trim().toLowerCase() === want);
   const page = await env.ASSETS.fetch(new Request(new URL('/', req.url), {headers: req.headers}));
@@ -172,8 +192,8 @@ function shownStatus(z) {   // same rule as the app and the Friday emails
 }
 const W_LABEL = {up: 'Up this Shabbos', down: 'Down', review: 'Under review', stale: 'Not confirmed this week', ext: 'Check with the eiruv', pending: 'Not updated yet'};
 const W_COLOR = {up: '#16a05a', down: '#d03030', review: '#d97706', stale: '#5a6474', ext: '#3c5384', pending: '#5a6474'};
-async function widget(ctx, raw, qs) {
-  const list = await zones(ctx), sl = slugs(list);
+async function widget(env, ctx, raw, qs) {
+  const list = await zones(env, ctx), sl = slugs(list);
   const want = raw.toLowerCase();
   const z = sl.bySlug[slug(raw)] || list.find(x => x.id === raw) || list.find(x => (x.name || '').trim().toLowerCase() === want);
   const dark = qs.get('theme') === 'dark';
@@ -222,7 +242,7 @@ function cities(list) {
   return out;
 }
 async function cityPage(req, env, ctx, raw) {
-  const list = await zones(ctx), sl = slugs(list), all = cities(list);
+  const list = await zones(env, ctx), sl = slugs(list), all = cities(list);
   const page = await env.ASSETS.fetch(new Request(new URL('/', req.url), {headers: req.headers}));
   const c = all[slug(raw)];
   if (!c) return page;   // the app still finds the city on the map by name

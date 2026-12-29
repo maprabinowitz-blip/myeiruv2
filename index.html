@@ -634,14 +634,6 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
           <div class="u-drop-em" id="dEm">—</div>
           <div class="u-drop-badge" id="dRole">User</div>
         </div>
-        <div style="padding:6px 14px 4px;display:none" id="smsPhoneBox"><!-- texting is off for now -->
-          <div style="font-size:.7rem;color:var(--muted);margin-bottom:3px;font-weight:600">📱 SMS Alerts Phone</div>
-          <div style="display:flex;gap:5px;">
-            <input id="dPhone" class="fi" type="tel" placeholder="+1 (555) 000-0000" style="font-size:.76rem;padding:5px 8px;flex:1;">
-            <button onclick="saveUserPhone()" style="padding:5px 10px;border-radius:6px;border:none;background:var(--navy);color:#fff;font-size:.72rem;font-weight:600;cursor:pointer;font-family:inherit;">Save</button>
-          </div>
-          <div style="font-size:.65rem;color:var(--muted);padding:0 14px 6px;line-height:1.4;">SMS alerts opt-in. Msg &amp; data rates may apply. Reply STOP to unsubscribe.</div>
-        </div>
         <button class="u-drop-it" onclick="goAlerts()">&#128276; My Alerts</button>
         <button class="u-drop-it" id="becomeContractorBtn" onclick="closeDrop();openContractorApply()" style="display:none">🔨 Become a Contractor</button>
         <div class="u-drop-sep"></div>
@@ -1176,7 +1168,17 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
 const TOKEN='pk.eyJ1IjoibXJycnJyIiwiYSI6ImNtbXh2ZGluYzByd28ycG9zcms5dmhuNmkifQ.DxC4l12BdksgQuSZnArQXg';
 const ADMIN_EMAILS=['maprabinowitz@gmail.com','myeiruv@gmail.com'];
 const ADMIN_EMAIL='myeiruv@gmail.com'; // where admin notifications are sent
-const GROUTES_KEY='AIzaSyDnJ0h-tN_c8WG8CBE8DBZJC0DIMW6C3V8'; // Also add as GOOGLE_ROUTES_KEY in Cloudflare Worker
+/* Calls to api.myeiruv.org and /seed/ files carry the signed-in user's Firebase token, so the
+   server knows who is asking (it no longer trusts the Origin header). Same arguments as fetch. */
+function apiFetch(url,opts){
+  opts=Object.assign({},opts||{});
+  var needs=/^https:\/\/api\.myeiruv\.org/.test(url)||/^\/seed\//.test(url);
+  var tok=needs&&window._db&&window._db.idToken?window._db.idToken():Promise.resolve('');
+  return tok.then(function(t){
+    if(t)opts.headers=Object.assign({},opts.headers||{},{Authorization:'Bearer '+t});
+    return fetch(url,opts);
+  });
+}
 // NOTE: Store Twilio auth token securely — paste below (will be used only by admin)
 
 
@@ -2982,7 +2984,7 @@ function sendMsgToContractor(email,eruvName){
   };
   if(window._db)window._db.saveMessage(msgDoc);
   // Send email with dedicated template that clearly shows sender
-  fetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':'user-message'},
+  apiFetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':'user-message'},
     body:JSON.stringify({to:email,fromName:S.user.name,fromEmail:S.user.email,fromPhone:S.user.phone||'',eruvName:eruvName,message:msg})
   }).then(function(){toast('Message sent!','ok');}).catch(function(){toast('Message sent!','ok');});
 }
@@ -3013,7 +3015,7 @@ function saveAlert(){
   var city=document.getElementById('alertCity').value,eruvSel=document.getElementById('alertEruv'),eruv=eruvSel.value,eruvName=eruvSel.options[eruvSel.selectedIndex]&&eruvSel.options[eruvSel.selectedIndex].text||eruv;
   if(!city||!eruv||eruv.indexOf('Select')>=0||eruv.indexOf('No ')>=0){toast('Select city and eiruv','err');return;}
   var viaEmail=document.getElementById('alertViaEmail')&&document.getElementById('alertViaEmail').classList.contains('on');
-  var viaSms=document.getElementById('alertViaSms')&&document.getElementById('alertViaSms').classList.contains('on');
+  var viaSms=false;   // email alerts only
   var phone=(document.getElementById('alertPhone')&&document.getElementById('alertPhone').value.trim())||S.user.phone||'';
   var fridayTime=(document.getElementById('alertFridayTime')&&document.getElementById('alertFridayTime').value)||'09:00';
   var al={id:'alert-'+Date.now(),userEmail:S.user.email.toLowerCase(),userName:S.user.name||'',userPhone:phone,city:city,eruv:eruv,eruvName:eruvName,viaEmail:viaEmail!==false,viaSms:viaSms&&!!phone,fridayTime:fridayTime,active:true,createdAt:new Date().toISOString()};
@@ -3022,7 +3024,7 @@ function saveAlert(){
   renderAlerts();alertOpen=false;document.getElementById('alertForm').classList.remove('on');toast('Alert saved — '+eruv,'ok');
   // Send confirmation email
   if(viaEmail!==false&&S.user&&S.user.email){
-    fetch('https://api.myeiruv.org',{
+    apiFetch('https://api.myeiruv.org',{
       method:'POST',
       headers:{'Content-Type':'application/json','X-Action':'brevo-send'},
       body:JSON.stringify({
@@ -3045,7 +3047,6 @@ function renderAlerts(){
   el.innerHTML=S.alerts.map(function(a,i){
     var methods=[];
     if(a.viaEmail!==false)methods.push('📧 Email');
-    if(a.viaSms)methods.push('📱 SMS');
     var fridayStr=a.fridayTime?'📅 Friday '+a.fridayTime:'';
     var eruvName=a.eruvName||a.eruv||'Unknown';
     return '<div style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:6px;background:#fff">'
@@ -3256,7 +3257,7 @@ function doRegister(){
     var user={name:name,email:email,role:isAdmin?'admin':'user',avatar:name[0].toUpperCase(),contractorStatus:'none'};
     _cacheAndSaveUser(user);closeModal();signInAs(user);
     if(window._db)window._db.loadUsers().then(function(u){if(u&&u.length)window._fsUsers=u;});
-    fetch('https://api.myeiruv.org',{
+    apiFetch('https://api.myeiruv.org',{
       method:'POST',headers:{'Content-Type':'application/json','X-Action':'brevo-send'},
       body:JSON.stringify({
         to:email,toName:name,
@@ -3283,8 +3284,8 @@ function doContractorApply(){
   if(cidx>=0)window._fsContractors[cidx]=ct;else window._fsContractors.push(ct);
   if(window._db)window._db.saveContractor(ct);
   closeModal();toast('Application submitted! Pending admin approval.','ok');
-  fetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':'brevo-send'},body:JSON.stringify({to:email,toName:name,eruvName:'MyEiruv — Application Received',eruvCity:'',status:'review',note:'Thank you for applying! Your application is under review. You will be notified once a decision is made.',timestamp:new Date().toLocaleDateString()})}).catch(function(){});
-  fetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':'brevo-send'},body:JSON.stringify({to:ADMIN_EMAIL,toName:'Admin',eruvName:'New Contractor Application',eruvCity:'',status:'review',note:'New application from '+name+' ('+email+'). Area: '+((document.getElementById('cArea')&&document.getElementById('cArea').value)||'N/A'),timestamp:new Date().toLocaleDateString()})}).catch(function(){});
+  apiFetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':'brevo-send'},body:JSON.stringify({to:email,toName:name,eruvName:'MyEiruv — Application Received',eruvCity:'',status:'review',note:'Thank you for applying! Your application is under review. You will be notified once a decision is made.',timestamp:new Date().toLocaleDateString()})}).catch(function(){});
+  apiFetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':'brevo-send'},body:JSON.stringify({to:ADMIN_EMAIL,toName:'Admin',eruvName:'New Contractor Application',eruvCity:'',status:'review',note:'New application from '+name+' ('+email+'). Area: '+((document.getElementById('cArea')&&document.getElementById('cArea').value)||'N/A'),timestamp:new Date().toLocaleDateString()})}).catch(function(){});
 }
 function signInAs(user){
   S.user=user;S.alerts=[];
@@ -3380,17 +3381,10 @@ function _dispatchAlerts(eruv,status,note,alerts){
   var sent=0;
   alerts.forEach(function(a){
     if(a.viaEmail!==false&&a.userEmail){
-      fetch('https://api.myeiruv.org',{
+      apiFetch('https://api.myeiruv.org',{
         method:'POST',headers:{'Content-Type':'application/json','X-Action':'brevo-send'},
         body:JSON.stringify({to:a.userEmail,toName:a.userName||a.userEmail,eruvName:eruv.name,eruvCity:eruv.city,status:status,note:note,donateUrl:eruv.donateUrl||'',timestamp:getEruvTimestamp()})
       }).then(function(){sent++;}).catch(function(e){console.error('Email err:',e);});
-    }
-    if(a.viaSms&&a.userPhone){
-      var msg=(status==='up'?'✅':status==='review'?'⚠️':'❌')+' '+eruv.name+' is '+(status==='up'?'UP & Kosher':status==='review'?'under review':'DOWN')+(note?' — '+note:'')+'. — myeiruv.org';
-      fetch('https://api.myeiruv.org',{
-        method:'POST',headers:{'Content-Type':'application/json','X-Action':'twilio-sms'},
-        body:JSON.stringify({to:a.userPhone,message:msg})
-      }).catch(function(e){console.error('SMS err:',e);});
     }
   });
   setTimeout(function(){toast(eruv.name+' → '+status+' · '+alerts.length+' alert(s) sent','ok');},500);
@@ -3508,7 +3502,7 @@ function adminAddContractor(){
   if(window._db){window._db.patchContractor(email,ct);window._db.patchUser(email,{role:'contractor',contractorStatus:'approved'});}
   if(window._fsContractors){window._fsContractors=window._fsContractors.filter(function(c){return c.email!==email;});window._fsContractors.push(ct);}
   // Send welcome email
-  fetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':'brevo-send'},
+  apiFetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':'brevo-send'},
     body:JSON.stringify({to:email,toName:u.name||email,
       eruvName:'Welcome to MyEiruv — You have been added as a Contractor!',
       eruvCity:'',status:'up',
@@ -3534,7 +3528,7 @@ function approveC(email){
   // If currently signed in user was just approved, refresh their portal
   if(S.user&&S.user.email.toLowerCase()===email.toLowerCase()){S.user.role='contractor';S.user.contractorStatus='approved';signInAs(S.user);}
   if(S.user&&S.user.email.toLowerCase()===email.toLowerCase()){S.user.role='contractor';signInAs(S.user);}
-  fetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':'brevo-send'},
+  apiFetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':'brevo-send'},
     body:JSON.stringify({to:email,toName:u&&u.name||email,
       eruvName:'MyEiruv — Contractor Application Approved!',eruvCity:'',status:'up',
       note:'Mazel tov! Your contractor application has been approved.\n\nSign in at myeiruv.org and click "My Zones" in the header to access your portal and start creating eiruv zones.',
@@ -3546,7 +3540,7 @@ function rejectC(email){
   var u=getUsers().find(function(x){return x.email.toLowerCase()===email.toLowerCase();});
   if(u){u.contractorStatus='rejected';_cacheAndSaveUser(u);}
   if(window._db){window._db.patchContractor(email,{status:'rejected'});window._db.patchUser(email,{contractorStatus:'rejected'});}
-  fetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':'brevo-send'},body:JSON.stringify({to:email,toName:u&&u.name||email,eruvName:'MyEiruv Contractor Application',eruvCity:'',status:'review',note:'Thank you for applying to be a MyEiruv contractor. After review, we are unable to approve your application at this time. Please reach out at myeiruv.org for more information.',timestamp:new Date().toLocaleDateString()})}).catch(function(){});
+  apiFetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':'brevo-send'},body:JSON.stringify({to:email,toName:u&&u.name||email,eruvName:'MyEiruv Contractor Application',eruvCity:'',status:'review',note:'Thank you for applying to be a MyEiruv contractor. After review, we are unable to approve your application at this time. Please reach out at myeiruv.org for more information.',timestamp:new Date().toLocaleDateString()})}).catch(function(){});
   toast('Rejected','ok');renderAdmin('contractors');
 }
 function adminAddCt(){
@@ -3571,46 +3565,6 @@ function postAnn(){
   toast('Posted: "'+t+'"','ok');
   if(document.getElementById('annT'))document.getElementById('annT').value='';
   if(document.getElementById('annB'))document.getElementById('annB').value='';
-}
-function saveUserPhone(){
-  if(!S.user){toast('Sign in first','err');return;}
-  var phone=(document.getElementById('dPhone')&&document.getElementById('dPhone').value.trim())||'';
-  S.user.phone=phone;
-  _cacheAndSaveUser(S.user);
-  toast(phone?'Phone saved for SMS alerts':'Phone removed','ok');
-}
-async function sendSmsBlast(){
-  var msg=(document.getElementById('smsMsg')&&document.getElementById('smsMsg').value.trim())||'';
-  if(!msg){toast('Message required','err');return;}
-  var eruvId=document.getElementById('smsEruv')&&document.getElementById('smsEruv').value;
-  var users=window._fsUsers||[];
-  var targets=users.filter(function(u){
-    if(!u.phone)return false;
-    if(eruvId){return (u.eruvSubscriptions||[]).includes(eruvId)||(u.alerts||[]).some(function(a){return a.eruv===eruvId;});}
-    return true;
-  });
-  if(!targets.length){toast('No subscribers with phone numbers found','err');return;}
-  var btn=document.getElementById('smsSendBtn');
-  var status=document.getElementById('smsStatus');
-  btn.disabled=true;btn.textContent='Sending…';
-  var sent=0,failed=0;
-  for(var i=0;i<targets.length;i++){
-    var phone=targets[i].phone.replace(/\D/g,'');
-    if(phone.length===10)phone='+1'+phone;
-    else if(!phone.startsWith('+'))phone='+'+phone;
-    try{
-      var resp=await fetch('https://api.myeiruv.org',{
-        method:'POST',
-        headers:{'Content-Type':'application/json','X-Action':'twilio-sms'},
-        body:JSON.stringify({to:phone,message:msg})
-      });
-      if(resp.ok)sent++;else failed++;
-    }catch(e){failed++;}
-    if(status)status.textContent='Sending '+( i+1)+'/'+targets.length+'…';
-  }
-  btn.disabled=false;btn.textContent='📤 Send SMS';
-  toast('Sent: '+sent+' · Failed: '+failed,sent>0?'ok':'err');
-  if(status)status.textContent='Last blast: '+sent+' sent, '+failed+' failed';
 }
 
 function filterUsers(v){var el=document.getElementById('userListEl');if(el)el.innerHTML=mkUserList(window._fsUsers||[],v.toLowerCase());}
@@ -3785,7 +3739,7 @@ function renderEruvDir(q){
 }
 /* ── Admin: More (rarely used) ── */
 function renderMoreAdmin(body){
-  var items=[['overview','Stats & zone check'],['users','Users'],['contractors','Contractors'],['shuls','Shuls'],['posts','Posts'],['sms','SMS blast']];
+  var items=[['overview','Stats & zone check'],['users','Users'],['contractors','Contractors'],['shuls','Shuls'],['posts','Posts']];
   body.innerHTML='<span class="adm-sec">More</span>'+items.map(function(i){
     return '<div class="acard" style="cursor:pointer;padding:12px 14px" onclick="moreOpen(\''+i[0]+'\')"><div class="acard-nm" style="display:flex;justify-content:space-between">'+i[1]+'<span style="color:var(--muted)">›</span></div></div>';}).join('');
 }
@@ -3817,7 +3771,7 @@ function renderZohoCard(){
 }
 function _zohoCall(action,extra){
   return window._db.idToken().then(function(tok){
-    return fetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':action},body:JSON.stringify(Object.assign({idToken:tok},extra||{}))})
+    return apiFetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':action},body:JSON.stringify(Object.assign({idToken:tok},extra||{}))})
       .then(function(r){return r.json();});
   });
 }
@@ -4143,19 +4097,6 @@ function renderAdmin(sec){
     body.innerHTML=html;
   }else if(sec==='posts'){
     body.innerHTML='<span class="adm-sec">Post Announcement</span><div class="fg"><label class="lbl">Title</label><input class="fi" id="annT" placeholder="e.g. Brooklyn Eiruv Update"></div><div class="fg"><label class="lbl">Message</label><textarea class="fi" id="annB" rows="3" style="resize:vertical;min-height:60px"></textarea></div><button class="btn btn-navy btn-full" onclick="postAnn()">Post to All Users</button>';
-  }else if(sec==='sms'){
-    var subCount=(window._fsUsers||[]).filter(function(u){return u.phone;}).length;
-    body.innerHTML='<span class="adm-sec">📱 SMS Blast Notification</span>'
-      +'<div style="background:#f0f4ff;border:1px solid #c8d4f0;border-radius:8px;padding:11px 14px;margin-bottom:14px;font-size:.78rem;color:#334;line-height:1.6">'
-      +'<strong>'+subCount+'</strong> subscriber(s) with phone numbers on file.<br>'
-      +'Cost: ~$'+( (subCount*0.008).toFixed(2) )+' per blast (Twilio ~$0.008/text).</div>'
-      +''
-      +'<div class="fg"><label class="lbl">Eiruv (optional)</label><select class="fi" id="smsEruv"><option value="">All subscribers</option>'
-      +S.eruvin.map(function(e){return '<option value="'+e.id+'">'+e.name+'</option>';}).join('')
-      +'</select></div>'
-      +'<div class="fg"><label class="lbl">Message</label><textarea class="fi" id="smsMsg" rows="3" style="resize:vertical;min-height:70px" placeholder="e.g. ✅ Brooklyn Eiruv is UP this Shabbos Parshas Vayeira. — myeiruv.org"></textarea></div>'
-      +'<div id="smsStatus" style="font-size:.76rem;margin-bottom:8px;color:var(--muted)"></div>'
-      +'<button class="btn btn-navy btn-full" onclick="sendSmsBlast()" id="smsSendBtn">📤 Send SMS</button>';
   }
 }
 function adminAddShul(){
@@ -4313,7 +4254,7 @@ function replyToMsg(btn){
   var eruvName=btn.dataset.eruv;
   var msg=prompt('Reply to '+toName+':');
   if(!msg)return;
-  fetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':'brevo-send'},
+  apiFetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':'brevo-send'},
     body:JSON.stringify({to:toEmail,toName:toName,
       eruvName:'Reply from '+((S.user&&S.user.name)||'Contractor')+' re: '+eruvName,
       eruvCity:'',status:'up',
@@ -4480,7 +4421,7 @@ function onDescType(val){
   _identifyTimer=setTimeout(function(){
     if(val===_lastIdentifyTxt)return;
     _lastIdentifyTxt=val;
-    fetch('https://api.myeiruv.org',{
+    apiFetch('https://api.myeiruv.org',{
       method:'POST',headers:{'Content-Type':'application/json','X-Action':'anthropic'},
       body:JSON.stringify({
         model:'claude-haiku-4-5-20251001',max_tokens:120,
@@ -4539,7 +4480,7 @@ function processMapImport(){
 
   var aiPayload=JSON.stringify({model:'claude-sonnet-4-6',max_tokens:3000,system:systemPrompt,messages:[{role:'user',content:userContent.trim()||desc}]});
   function tryAI(url,headers,onDone){
-    fetch(url,{method:'POST',headers:headers,body:aiPayload})
+    apiFetch(url,{method:'POST',headers:headers,body:aiPayload})
       .then(function(r){return r.json();})
       .then(function(d){
         var txt=(d.content&&d.content[0]&&d.content[0].text)||'';
@@ -5198,7 +5139,7 @@ function importFromGoogleMaps(){
 }
 function _gmImportMid(mid){
   toast('Fetching KML from Google Maps…','ok');
-  fetch('https://api.myeiruv.org',{
+  apiFetch('https://api.myeiruv.org',{
     method:'POST',
     headers:{'Content-Type':'application/json','X-Action':'kml-proxy'},
     body:JSON.stringify({mid:mid})
@@ -5696,6 +5637,7 @@ function copyZoneCheck(){
    zones to patch and zones to retire. Add an entry here when there is an update
    to run and delete it once it has been applied, so the admin page stays clean. */
 var SEED_UPDATES=[
+  {file:'eiruv-mehudar-2',title:'Put Eiruv Mehudar (Lakewood) back on the map',desc:'Eiruv Mehudar is not in the database any more, though the first update for it shows as done. This adds it again from the same March 2022 map, shown to the public, as \u201cCheck with the eiruv\u201d.'},
   {file:'eruvstat-batch-1',title:'Add 6 eiruvin: Passaic-Clifton, Lakeview (Chicago), Skokie, Cherry Hill West, Main Line (Wynnewood), VSL (Montreal)',desc:'From the eiruv maps on eruvstat.us, with every note on each map (out-of-eruv spots, crossovers, caution corners, karpef, train tracks, water areas). Status: Passaic-Clifton, Lakeview and Skokie read from eruvstat; Cherry Hill by hotline. Passaic-Clifton includes all the Feb 2026 printed-map notes.'},
   {file:'shore-gn-frl-houston-2',title:'Rabbonim, hotlines and status for the new eiruvin',desc:'Run after the one above. Jersey Shore: status hotline 732-660-1001, Rabbi Nissim Basala (Fridays); Eatontown: Rabbi Moshe Douek (Thursdays). Great Neck: status from greatneckeiruv.org, Rabbi Eitan Rubin. Far Rockaway - Lawrence: hotline 718-471-9200. Houston: Young Israel of Houston, Rabbi Yehoshua Wender.'},
   {file:'shore-gn-frl-houston',title:'Add Jersey Shore (Deal / Long Branch), Great Neck, Far Rockaway - Lawrence and Houston eiruvin',desc:'8 eiruvin from their Google maps: Jersey Shore Erub (main), its Chabad of the Shore boardwalk extension (Rabbi Jachter), the Long Branch & WLB extension (status from jserub.com), Eatontown Eruv, Great Neck (with Kennilworth, Pond Rd. and Blue Sea Lane), Far Rockaway - Lawrence (karpef areas cut out; shared border with Five Towns) and Houston (construction development cut out). All boundary notes from the maps included.'},
@@ -5804,7 +5746,7 @@ function renderPendingSeeds(el){
   var done=Object.assign({},_seedsDone(),rd||{});
   Promise.all(SEED_UPDATES.map(function(u){
     if(_seedJson[u.file])return Promise.resolve(_seedJson[u.file]);
-    return fetch('/seed/'+u.file+'.json?t='+Date.now()).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
+    return apiFetch('/seed/'+u.file+'.json?t='+Date.now()).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
       .then(function(j){if(j)_seedJson[u.file]=j;return j;});
   })).then(function(js){
     var todo=[],waiting=[];
@@ -5832,7 +5774,7 @@ function applySeed(file){
   if(btn){btn.disabled=true;btn.textContent='Loading…';}
   if(log)log.innerHTML='';
   var done=0, failed=[];
-  fetch('/seed/'+file+'.json?t='+Date.now())
+  apiFetch('/seed/'+file+'.json?t='+Date.now())
     .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
     .then(function(u){
       var have={};(S.eruvin||[]).forEach(function(z){have[z.id]=z;});
@@ -6501,7 +6443,7 @@ function _loadShulsOSM(lat,lng,radius){
   if(_shulOverpassCache[gridKey])return;
   _shulOverpassCache[gridKey]=true;
   // Primary: Google Places (accurate landmarks). Fallback: OSM Overpass.
-  fetch('https://api.myeiruv.org',{
+  apiFetch('https://api.myeiruv.org',{
     method:'POST',headers:{'Content-Type':'application/json','X-Action':'places-shuls'},
     body:JSON.stringify({lat:lat,lng:lng,radius:4000})
   })
@@ -6955,7 +6897,10 @@ window._db = {
     return d.zones;
   },
   async loadZonesSmart() {
-    if (this._staff()) { S._zonesFromApi = false; return this.loadZones(); }
+    if (this._staff()) {
+      const zs = await this.loadZones();
+      if (zs) { S._zonesFromApi = false; return zs; }   // refused (e.g. sign-in not restored yet): use the public list
+    }
     // 1) the area on screen first, so the map fills in right away
     let nearDone = false, fullDone = false;
     try {

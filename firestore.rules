@@ -7,11 +7,21 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Helper: is the site admin (Google account email)
+    // Helper: is the site admin. The Google accounts count only once Google has verified the
+    // address, so nobody can claim an admin email by signing up with email and password.
+    // cron@myeiruv.org is the worker's own background account, which already exists.
     function isAdmin() {
-      return isSignedIn() &&
-        request.auth.token.email in
-          ['maprabinowitz@gmail.com', 'myeiruv@gmail.com', 'cron@myeiruv.org'];
+      return isSignedIn() && (
+        (request.auth.token.email in ['maprabinowitz@gmail.com', 'myeiruv@gmail.com'] &&
+          request.auth.token.email_verified == true) ||
+        request.auth.token.email == 'cron@myeiruv.org');
+    }
+
+    // Helper: an approved contractor (the contractors collection is written by admins only)
+    function isApprovedContractor() {
+      return isSignedIn() && request.auth.token.email != null &&
+        exists(/databases/$(database)/documents/contractors/$(request.auth.token.email.lower())) &&
+        get(/databases/$(database)/documents/contractors/$(request.auth.token.email.lower())).data.get('status', '') == 'approved';
     }
 
     // Helper: is a contractor assigned to this zone
@@ -21,9 +31,11 @@ service cloud.firestore {
           get(/databases/$(database)/documents/zones/$(zoneId)).data.contractors;
     }
 
-    // ── ZONES: public read; admin or assigned contractor write ──
+    // ── ZONES: admins and approved contractors read the database directly. Visitors get the
+    //    public list from api.myeiruv.org/zones, which leaves out the hidden (Lakewood-area) zones.
+    //    Admin or assigned contractor write. ──
     match /zones/{zoneId} {
-      allow read: if true;
+      allow read: if isAdmin() || isApprovedContractor() || isZoneContractor(zoneId);
       allow create, delete: if isAdmin();
       allow update: if isAdmin() || isZoneContractor(zoneId);
     }
