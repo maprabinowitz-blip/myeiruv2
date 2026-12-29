@@ -6569,7 +6569,7 @@ function openShulSuggest(shulId,zoneId){
     if(!body.shulName){toast('Please enter the shul name','err');return;}
     if(!Object.keys(times).length&&s){toast('Please fill in at least one time','err');return;}
     var btn=this;btn.disabled=true;btn.textContent='Sending…';
-    fetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':'shul-suggest'},body:JSON.stringify(body)})
+    apiFetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':'shul-suggest'},body:JSON.stringify(body)})
       .then(function(r){return r.json();}).then(function(r){
         if(r&&r.ok){toast('Thank you! We\u2019ll check it and add it soon.','ok');box.remove();}
         else{toast((r&&r.error)||'Could not send. Please try again.','err');btn.disabled=false;btn.textContent='Send';}
@@ -6579,7 +6579,7 @@ function openShulSuggest(shulId,zoneId){
 /* ── Admin: import the shul list, edit times, review what people sent ── */
 function importShulList(){
   var btn=document.getElementById('shulImportBtn');if(btn){btn.disabled=true;btn.textContent='Importing…';}
-  fetch('/seed/shuls-orthodox-1.json?t='+Date.now()).then(function(r){return r.json();}).then(async function(list){
+  apiFetch('/seed/shuls-orthodox-1.json?t='+Date.now()).then(function(r){return r.json();}).then(async function(list){
     var have={};(S.shuls||[]).forEach(function(s){have[s.id]=s;});
     var added=0,skipped=0;
     for(var i=0;i<list.length;i++){
