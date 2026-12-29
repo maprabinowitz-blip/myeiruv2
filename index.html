@@ -1359,7 +1359,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1228.1957]');
+console.log('[MyEiruv build v1228.2006]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -6489,7 +6489,7 @@ function shulPopupHtml(s){
   var h='<div class="pop-title">'+_esc(s.name)+'</div>';
   var sub=[s.nusach,s.address,s.city].filter(Boolean).map(_esc).join(' · ');
   if(sub)h+='<div class="pop-status" style="font-size:.7rem;color:var(--muted)">'+sub+'</div>';
-  if(shulIsOrthodox(s))h+=_shulTimesHtml(s,true)+'<div style="margin-top:5px;font-size:.68rem"><a style="color:var(--blue);cursor:pointer" onclick="openShulSuggest(\''+_esc(s.id)+'\')">'+(s.times?'Update':'Add')+' Shabbos times</a></div>';
+  if(shulIsOrthodox(s))h+=_shulTimesHtml(s,true)+(S.user&&S.user.role==='admin'?'<div style="margin-top:5px;font-size:.68rem"><a style="color:var(--blue);cursor:pointer" onclick="editShul(\''+_esc(s.id)+'\')">Edit times</a></div>':'');
   return h;
 }
 // distance in meters from a point to an eiruv outline (for shuls right on the border)
@@ -6523,7 +6523,7 @@ function shulsInZoneHtml(e){
       +'<div style="min-width:0"><div style="font-weight:600;font-size:.8rem">'+_esc(s.name)+(s.nusach?' <span style="font-size:.64rem;background:#eef1f6;border-radius:999px;padding:1px 7px;color:#556;font-weight:600">'+_esc(s.nusach)+'</span>':'')+'</div>'
       +'<div style="font-size:.7rem;color:var(--muted)">'+_esc([s.address,s.city].filter(Boolean).join(', '))+'</div></div>'
       +'<div style="flex:none;display:flex;gap:4px"><button type="button" class="ct-act" style="background:#e9eef8;color:#3c5384;padding:4px 8px;font-size:.68rem" onclick="flyToShul(\''+_esc(s.id)+'\')">📍</button>'
-      +'<button type="button" class="ct-act" style="background:#f3f0e6;color:#7a5a12;padding:4px 8px;font-size:.68rem" onclick="openShulSuggest(\''+_esc(s.id)+'\')" title="Add or correct Shabbos times">'+(s.times?'✏️':'+ times')+'</button></div></div>'
+      +(S.user&&S.user.role==='admin'?'<button type="button" class="ct-act" style="background:#f3f0e6;color:#7a5a12;padding:4px 8px;font-size:.68rem" onclick="editShul(\''+_esc(s.id)+'\')" title="Edit times (admin)">✏️</button>':'')+'</div></div>'
       +(_shulTimesHtml(s)||'')
       +'</div>';
   });
@@ -6550,12 +6550,12 @@ function openShulSuggest(shulId,zoneId){
     +'<div style="font-weight:700;font-size:1rem;color:var(--navy);margin-bottom:2px">'+(s?'Shabbos times: '+_esc(s.name):'Add a shul'+(z?' in '+_esc(z.name):''))+'</div>'
     +'<div style="font-size:.74rem;color:var(--muted);margin-bottom:10px">We check every submission before it goes on the site.</div>'
     +(s?'':f('name','Shul name','', 'e.g. Young Israel of …')+f('address','Address','','Street, city')+f('nusach','Nusach (optional)','','Ashkenaz / Sefard / Sephardi / Chabad'))
-    +f('friMincha','Erev Shabbos Mincha',t.friMincha,'e.g. candle lighting, or 4:25')
-    +f('shacharis','Shabbos Shacharis',t.shacharis,'e.g. 7:30, 9:00')
-    +f('mincha','Shabbos Mincha',t.mincha,'e.g. 20 min before shkia')
-    +f('maariv','Motzei Shabbos Maariv',t.maariv,'e.g. 5:25')
-    +f('notes','Other notes (optional)',t.notes,'e.g. Hashkama minyan, women\u2019s section, summer times')
-    +f('source','Where are these times from?',t.source,'e.g. the shul\u2019s website, posted schedule, the gabbai')
+    +(s?f('friMincha','Erev Shabbos Mincha',t.friMincha,'e.g. candle lighting, or 4:25'):'')
+    +(s?f('shacharis','Shabbos Shacharis',t.shacharis,'e.g. 7:30, 9:00'):'')
+    +(s?f('mincha','Shabbos Mincha',t.mincha,'e.g. 20 min before shkia'):'')
+    +(s?f('maariv','Motzei Shabbos Maariv',t.maariv,'e.g. 5:25'):'')
+    +(s?'':'')+f('notes','Other notes (optional)',t.notes,'e.g. Hashkama minyan, women\u2019s section, summer times')
+    +(s?f('source','Where are these times from?',t.source,'e.g. the shul\u2019s website, posted schedule, the gabbai'):'')
     +f('from','Your email (optional, if we have a question)','','you@example.com')
     +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button type="button" class="btn" style="padding:7px 14px" onclick="document.getElementById(\'shulSuggestBox\').remove()">Cancel</button>'
     +'<button type="button" class="btn btn-navy" style="padding:7px 14px" id="ss_send">Send</button></div></form>';
@@ -7218,7 +7218,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1228.1957</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1228.2006</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
