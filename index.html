@@ -1357,7 +1357,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1228.1953]');
+console.log('[MyEiruv build v1228.1957]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -4140,15 +4140,15 @@ function renderAdmin(sec){
     var shuls=(S.shuls||[]).slice().sort(function(a,b){return (b.orthodox?1:0)-(a.orthodox?1:0)||String(a.name).localeCompare(String(b.name));});
     var orth=shuls.filter(function(x){return x.orthodox;}).length,withT=shuls.filter(function(x){return x.times&&Object.keys(x.times).length;}).length;
     var html='<span class="adm-sec">Shuls</span>'
-      +'<div class="acard"><div class="acard-mt">'+orth+' Orthodox shuls on the site, '+withT+' with Shabbos times. Each eiruv\u2019s panel lists the Orthodox shuls inside it.</div>'
-      +'<div class="act-row"><button class="act-btn ap" id="shulImportBtn" onclick="importShulList()">Import the Orthodox shul list</button></div>'
-      +'<div class="acard-mt" style="margin-top:4px">About 100 Orthodox shuls from the eiruv maps (Jersey Shore, Skokie, Englewood, Cherry Hill, Milwaukee and more) and your list. Ones already added are skipped.</div></div>'
+      +'<div class="acard"><div class="acard-mt">'+orth+' shuls on the site, '+withT+' with Shabbos times. Each eiruv\u2019s panel lists the shuls inside it.</div>'
+      +'<div class="act-row"><button class="act-btn ap" id="shulImportBtn" onclick="importShulList()">Import the shul list</button></div>'
+      +'<div class="acard-mt" style="margin-top:4px">About 100 shuls from the eiruv maps (Jersey Shore, Skokie, Englewood, Cherry Hill, Milwaukee and more) and your list. Ones already added are skipped.</div></div>'
       +'<span class="adm-sec" style="margin-top:10px">Sent in by visitors</span><div id="shulSugList"></div>'
       +'<span class="adm-sec" style="margin-top:10px">Add a shul by hand</span>'
       +'<div class="acard" style="margin-bottom:12px"><div class="fg"><label class="lbl">Name</label><input class="fi" id="addShulName" placeholder="Shul name" style="padding:7px 10px;font-size:.8rem"></div><div class="fg"><label class="lbl">City</label><input class="fi" id="addShulCity" placeholder="City" style="padding:7px 10px;font-size:.8rem"></div><div style="display:flex;gap:6px"><input class="fi" id="addShulLat" placeholder="Lat" style="padding:7px 10px;font-size:.8rem"><input class="fi" id="addShulLng" placeholder="Lng" style="padding:7px 10px;font-size:.8rem"></div><div class="act-row"><button class="act-btn ap" onclick="adminAddShul()">Add shul</button></div></div>'
       +'<span class="adm-sec">All shuls ('+shuls.length+')</span><input class="fi" placeholder="Search shuls" oninput="var q=this.value.toLowerCase();document.querySelectorAll(\'.shul-adm\').forEach(function(c){c.style.display=c.textContent.toLowerCase().indexOf(q)>=0?\'\':\'none\';})" style="padding:6px 9px;font-size:.8rem;margin-bottom:8px">';
     shuls.forEach(function(x){
-      html+='<div class="acard shul-adm"><div class="acard-row"><div><div class="acard-nm">'+_esc(x.name)+(x.orthodox?'':' <span style="font-size:.64rem;color:var(--muted)">(not marked Orthodox)</span>')+'</div><div class="acard-mt">'+_esc([x.nusach,x.address,x.city].filter(Boolean).join(' · '))+(x.times&&Object.keys(x.times).length?' · \u23f0 times':'')+'</div></div></div>'
+      html+='<div class="acard shul-adm"><div class="acard-row"><div><div class="acard-nm">'+_esc(x.name)+(x.orthodox?'':' <span style="font-size:.64rem;color:var(--muted)">(hidden from eiruv lists)</span>')+'</div><div class="acard-mt">'+_esc([x.nusach,x.address,x.city].filter(Boolean).join(' · '))+(x.times&&Object.keys(x.times).length?' · \u23f0 times':'')+'</div></div></div>'
         +'<div class="act-row"><button class="act-btn ap" onclick="editShul(\''+_esc(x.id)+'\')">Edit</button><button class="act-btn ar" onclick="adminDelShul(\''+_esc(x.id)+'\')">Remove</button></div></div>';
     });
     body.innerHTML=html;
@@ -6539,7 +6539,8 @@ function _shulTimesHtml(s,compact){
   var h='<div style="margin-top:5px;font-size:'+(compact?'.7':'.74')+'rem;line-height:1.5;background:#f5f8ff;border-radius:7px;padding:6px 9px">';
   rows.forEach(function(f){h+='<div><span style="color:var(--muted)">'+f[1]+':</span> <strong>'+_esc(t[f[0]])+'</strong></div>';});
   if(t.notes)h+='<div style="color:var(--muted)">'+_esc(t.notes)+'</div>';
-  if(s.timesUpdatedAt)h+='<div style="color:var(--muted);font-size:.66rem;margin-top:2px">Updated '+new Date(s.timesUpdatedAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+'</div>';
+  var meta=[];if(t.source)meta.push('Source: '+_esc(t.source));if(s.timesUpdatedAt)meta.push('updated '+new Date(s.timesUpdatedAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}));
+  if(meta.length)h+='<div style="color:var(--muted);font-size:.66rem;margin-top:2px">'+meta.join(' \u00b7 ')+'</div>';
   return h+'</div>';
 }
 function shulPopupHtml(s){
@@ -6570,7 +6571,7 @@ function shulsInZone(e){
 function shulsInZoneHtml(e){
   var list=shulsInZone(e);
   var h='<div style="margin:12px 0 4px;padding-top:10px;border-top:1px solid var(--border)">'
-    +'<div style="font-weight:700;font-size:.82rem;color:var(--navy);margin-bottom:6px">🕍 Orthodox shuls in this eiruv'+(list.length?' ('+list.length+')':'')+'</div>';
+    +'<div style="font-weight:700;font-size:.82rem;color:var(--navy);margin-bottom:6px">🕍 Shuls in this eiruv'+(list.length?' ('+list.length+')':'')+'</div>';
   if(!list.length){
     return h+'<div style="font-size:.74rem;color:var(--muted)">No shuls listed here yet. <a style="color:var(--blue);cursor:pointer" onclick="openShulSuggest(\'\',\''+_esc(e.id)+'\')">Add a shul</a></div></div>';
   }
@@ -6605,13 +6606,14 @@ function openShulSuggest(shulId,zoneId){
   var f=function(k,l,v,ph){return '<div class="fg" style="margin-bottom:8px"><label class="lbl">'+l+'</label><input class="fi" id="ss_'+k+'" value="'+_esc(v||'')+'" placeholder="'+_esc(ph||'')+'" maxlength="160" style="padding:7px 10px;font-size:.82rem"></div>';};
   box.innerHTML='<form onsubmit="return false" style="background:#fff;border-radius:14px;max-width:440px;width:100%;max-height:90vh;overflow:auto;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.3)">'
     +'<div style="font-weight:700;font-size:1rem;color:var(--navy);margin-bottom:2px">'+(s?'Shabbos times: '+_esc(s.name):'Add a shul'+(z?' in '+_esc(z.name):''))+'</div>'
-    +'<div style="font-size:.74rem;color:var(--muted);margin-bottom:10px">We check every submission before it goes on the site. Orthodox shuls only.</div>'
+    +'<div style="font-size:.74rem;color:var(--muted);margin-bottom:10px">We check every submission before it goes on the site.</div>'
     +(s?'':f('name','Shul name','', 'e.g. Young Israel of …')+f('address','Address','','Street, city')+f('nusach','Nusach (optional)','','Ashkenaz / Sefard / Sephardi / Chabad'))
     +f('friMincha','Erev Shabbos Mincha',t.friMincha,'e.g. candle lighting, or 4:25')
     +f('shacharis','Shabbos Shacharis',t.shacharis,'e.g. 7:30, 9:00')
     +f('mincha','Shabbos Mincha',t.mincha,'e.g. 20 min before shkia')
     +f('maariv','Motzei Shabbos Maariv',t.maariv,'e.g. 5:25')
     +f('notes','Other notes (optional)',t.notes,'e.g. Hashkama minyan, women\u2019s section, summer times')
+    +f('source','Where are these times from?',t.source,'e.g. the shul\u2019s website, posted schedule, the gabbai')
     +f('from','Your email (optional, if we have a question)','','you@example.com')
     +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button type="button" class="btn" style="padding:7px 14px" onclick="document.getElementById(\'shulSuggestBox\').remove()">Cancel</button>'
     +'<button type="button" class="btn btn-navy" style="padding:7px 14px" id="ss_send">Send</button></div></form>';
@@ -6620,6 +6622,7 @@ function openShulSuggest(shulId,zoneId){
   document.getElementById('ss_send').onclick=function(){
     var g=function(k){var el=document.getElementById('ss_'+k);return el?el.value.trim():'';};
     var times={};SHUL_TIME_FIELDS.forEach(function(fd){if(g(fd[0]))times[fd[0]]=g(fd[0]);});if(g('notes'))times.notes=g('notes');
+    if(Object.keys(times).length&&g('source'))times.source=g('source');
     var body={shulId:s?s.id:'',shulName:s?s.name:g('name'),address:s?'':g('address'),nusach:s?'':g('nusach'),zoneId:zoneId||'',zoneName:z?z.name:'',times:times,from:g('from')};
     if(!body.shulName){toast('Please enter the shul name','err');return;}
     if(!Object.keys(times).length&&s){toast('Please fill in at least one time','err');return;}
@@ -6665,14 +6668,14 @@ function editShul(id){
   box.innerHTML='<form onsubmit="return false" style="background:#fff;border-radius:14px;max-width:440px;width:100%;max-height:90vh;overflow:auto;padding:16px">'
     +'<div style="font-weight:700;margin-bottom:8px">Edit shul</div>'
     +f('name','Name',s.name)+f('address','Address',s.address)+f('city','City',s.city)+f('nusach','Nusach',s.nusach)+f('phone','Phone',s.phone)+f('website','Website',s.website)
-    +SHUL_TIME_FIELDS.map(function(fd){return f(fd[0],fd[1],t[fd[0]]);}).join('')+f('notes','Notes',t.notes)
-    +'<label style="font-size:.78rem;display:flex;gap:6px;align-items:center;margin:4px 0 10px"><input type="checkbox" id="se_orth" '+(s.orthodox?'checked':'')+'> Orthodox (show in eiruv shul lists)</label>'
+    +SHUL_TIME_FIELDS.map(function(fd){return f(fd[0],fd[1],t[fd[0]]);}).join('')+f('notes','Notes',t.notes)+f('source','Source of the times',t.source)
+    +'<label style="font-size:.78rem;display:flex;gap:6px;align-items:center;margin:4px 0 10px"><input type="checkbox" id="se_orth" '+(s.orthodox?'checked':'')+'> Show in eiruv shul lists</label>'
     +'<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" onclick="document.getElementById(\'shulEditBox\').remove()">Cancel</button><button type="button" class="btn btn-navy" id="se_save">Save</button></div></form>';
   document.body.appendChild(box);
   document.getElementById('se_save').onclick=function(){
     var g=function(k){return document.getElementById('se_'+k).value.trim();};
     ['name','address','city','nusach','phone','website'].forEach(function(k){s[k]=g(k);});
-    var nt={};SHUL_TIME_FIELDS.forEach(function(fd){if(g(fd[0]))nt[fd[0]]=g(fd[0]);});if(g('notes'))nt.notes=g('notes');
+    var nt={};SHUL_TIME_FIELDS.forEach(function(fd){if(g(fd[0]))nt[fd[0]]=g(fd[0]);});if(g('notes'))nt.notes=g('notes');if(g('source')&&Object.keys(nt).length)nt.source=g('source');
     if(JSON.stringify(nt)!==JSON.stringify(s.times||{})){s.times=nt;s.timesUpdatedAt=new Date().toISOString();}
     s.orthodox=document.getElementById('se_orth').checked;
     if(window._db)window._db.saveShul(s);
@@ -6692,7 +6695,7 @@ function loadShulSuggestions(){
       var t=x.times||{};
       return '<div class="acard"><div class="acard-nm">'+_esc(x.shulName)+(x.shulId?'':' <span style="font-size:.66rem;background:#fff3cd;padding:1px 6px;border-radius:999px">new shul</span>')+'</div>'
         +'<div class="acard-mt">'+_esc([x.address,x.nusach,x.zoneName].filter(Boolean).join(' · '))+'</div>'
-        +'<div style="font-size:.74rem;margin:4px 0">'+SHUL_TIME_FIELDS.filter(function(f){return t[f[0]];}).map(function(f){return f[1]+': <strong>'+_esc(t[f[0]])+'</strong>';}).join('<br>')+(t.notes?'<br><span style="color:var(--muted)">'+_esc(t.notes)+'</span>':'')+'</div>'
+        +'<div style="font-size:.74rem;margin:4px 0">'+SHUL_TIME_FIELDS.filter(function(f){return t[f[0]];}).map(function(f){return f[1]+': <strong>'+_esc(t[f[0]])+'</strong>';}).join('<br>')+(t.notes?'<br><span style="color:var(--muted)">'+_esc(t.notes)+'</span>':'')+(t.source?'<br><span style="color:var(--muted)">Source: '+_esc(t.source)+'</span>':'')+'</div>'
         +'<div class="acard-mt">'+_esc(x.from||'no email')+' · '+_esc((x.at||'').slice(0,10))+'</div>'
         +'<div class="act-row"><button class="act-btn ap" onclick="applyShulSuggestion('+i+')">'+(x.shulId?'Use these times':'Add shul')+'</button><button class="act-btn" onclick="dismissShulSuggestion('+i+')">Dismiss</button></div></div>';
     }).join('');
@@ -7270,7 +7273,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1228.1953</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1228.1957</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>

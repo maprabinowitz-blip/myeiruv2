@@ -1544,7 +1544,7 @@ ${sec('No online source', rows.noSource, 'Phone only or nothing online. These al
 /* ══════════════════════════════════════════════════════════════════════════
    Shul submissions: kept in config/shulSuggestions (the cron account's area), shown to the admin.
    ══════════════════════════════════════════════════════════════════════════ */
-const SHUL_FIELDS = ['friMincha', 'shacharis', 'mincha', 'maariv', 'notes'];
+const SHUL_FIELDS = ['friMincha', 'shacharis', 'mincha', 'maariv', 'notes', 'source'];
 function _cut(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n); }
 async function shulSuggest(env, body, req) {
   const ip = req.headers.get('CF-Connecting-IP') || 'x';
@@ -1556,6 +1556,7 @@ async function shulSuggest(env, body, req) {
     shulId: _cut(body.shulId, 80), shulName: _cut(body.shulName, 120), address: _cut(body.address, 160), nusach: _cut(body.nusach, 40),
     zoneId: _cut(body.zoneId, 80), zoneName: _cut(body.zoneName, 120), from: _cut(body.from, 120), times};
   if (!item.shulName) return {ok: false, error: 'Please enter the shul name.'};
+  if (!Object.keys(times).filter(k => k !== 'source').length) delete times.source;
   if (!Object.keys(times).length && item.shulId) return {ok: false, error: 'Please fill in at least one time.'};
   const token = await cronToken(env);
   if (!token) return {ok: false, error: 'Could not send right now. Please try again later.'};
