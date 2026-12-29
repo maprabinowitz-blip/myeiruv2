@@ -1302,7 +1302,7 @@ function readNotesHtml(e){
   return '<div style="font-size:.76rem;font-weight:600;color:#8a5a00;background:#fff8e6;border:1px solid #f1d699;border-radius:8px;padding:7px 10px;margin-bottom:10px">\ud83d\udccc Always read this eiruv\u2019s notes below before carrying \u2014 they say which streets and areas are not included.</div>';
 }
 function zoneDisclaimerHtml(){
-  return '<div style="font-size:.7rem;line-height:1.45;color:var(--muted);margin:10px 0 4px;padding-top:8px;border-top:1px solid var(--border)">\u26a0\ufe0f For information only. The outline on this map may not be exact and boundaries can change. Always check the weekly status with the eiruv, and confirm with the eiruv and your rav before carrying. Some eiruvin rely on more lenient opinions (for example, sections built according to the Rambam\u2019s view, or areas with a karpaf question), which not everyone accepts. Ask your rav whether you may use a particular eiruv.</div>';
+  return '<div style="font-size:.7rem;line-height:1.45;color:var(--muted);margin:10px 0 4px;padding-top:8px;border-top:1px solid var(--border)">\u26a0\ufe0f For information only. The outline on this map may not be exact and boundaries can change. Always read the eiruv\u2019s notes before carrying. Always check the weekly status with the eiruv, and confirm with the eiruv and your rav before carrying. Some eiruvin rely on more lenient opinions (for example, sections built according to the Rambam\u2019s view, or areas with a karpaf question), which not everyone accepts. Ask your rav whether you may use a particular eiruv.</div>';
 }
 /* Lakewood-area maps are still being checked, so only admins see them. Eiruv Mehudar is the exception. */
 /* Admin: show or hide a Lakewood-area zone for the public (sets publicOk) */
@@ -7343,7 +7343,7 @@ checkResetToken();
 <!-- Footer disclaimer -->
 <div id="site-footer" class="site-foot" role="contentinfo">
   <button class="sf-main" type="button" onclick="this.parentElement.classList.toggle('open')" aria-label="Show the full disclaimer">
-    <span class="sf-more">⚠️ <strong style="color:#e8c07a">For information only.</strong> MyEiruv takes no halachic or legal responsibility for any eiruv boundary, status or connection shown. Some eiruvin rely on more lenient opinions that not everyone accepts. Before carrying on Shabbos, please consult your rav and/or the local eiruv rav or mashgiach.</span>
+    <span class="sf-more">⚠️ <strong style="color:#e8c07a">For information only.</strong> MyEiruv takes no halachic or legal responsibility for any eiruv boundary, status or connection shown. Some eiruvin rely on more lenient opinions that not everyone accepts. Always read each eiruv’s notes. Before carrying on Shabbos, please consult your rav and/or the local eiruv rav or mashgiach.</span>
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
