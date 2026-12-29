@@ -1383,7 +1383,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1229.1608]');
+console.log('[MyEiruv build v1229.1609]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -2922,7 +2922,7 @@ function showEruvDetail(id){
   var segNotesHtml='';
   if(e.segNotes&&Object.keys(e.segNotes).length){
     segNotesHtml='<div style="margin-bottom:10px;padding:10px;background:#f0f4ff;border-radius:8px;border-left:3px solid var(--blue)">'
-      +'<div style="font-size:.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Boundary Notes</div>'
+      +'<div style="font-size:.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Boundary Notes<span style="text-transform:none;letter-spacing:0;font-weight:600;color:#8a5a00;margin-left:6px">\ud83d\udccc Read before carrying</span></div>'
       +Object.keys(e.segNotes).map(function(k){
         var notes=Array.isArray(e.segNotes[k])?e.segNotes[k]:[e.segNotes[k]];
         return notes.map(function(n){return '<div style="margin-bottom:5px;padding:5px 7px;background:#fff;border-radius:5px;font-size:.78rem">'+n+'</div>';}).join('');
@@ -2930,7 +2930,7 @@ function showEruvDetail(id){
       +(e.boundaryNotes?'<div style="font-size:.78rem;margin-top:6px;color:var(--text);line-height:1.5;white-space:pre-wrap">'+e.boundaryNotes+'</div>':'')
       +'</div>';
   } else if(e.boundaryNotes){
-    segNotesHtml='<div style="margin-bottom:10px;padding:10px;background:#f0f4ff;border-radius:8px;border-left:3px solid var(--blue)"><div style="font-size:.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Boundary Notes</div><div style="font-size:.78rem;line-height:1.5;white-space:pre-wrap">'+e.boundaryNotes+'</div></div>';
+    segNotesHtml='<div style="margin-bottom:10px;padding:10px;background:#f0f4ff;border-radius:8px;border-left:3px solid var(--blue)"><div style="font-size:.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Boundary Notes<span style="text-transform:none;letter-spacing:0;font-weight:600;color:#8a5a00;margin-left:6px">\ud83d\udccc Read before carrying</span></div><div style="font-size:.78rem;line-height:1.5;white-space:pre-wrap">'+e.boundaryNotes+'</div></div>';
   }
 
   var ctHtml='';
@@ -2958,7 +2958,7 @@ function showEruvDetail(id){
     // Last updated
     +(confirmedText(e)?'<div style="font-size:.7rem;color:var(--muted);margin-bottom:6px">'+_stEsc(confirmedText(e))+'</div>':'')
     +(statusExplain(e)?'<div class="st-why">'+statusExplain(e)+'</div>':'')
-    +lakewoodNoticeHtml(e)+readNotesHtml(e)+mapPdfHtml(e)+statusSourceHtml(e)+supervisionHtml(e)
+    +lakewoodNoticeHtml(e)+mapPdfHtml(e)+statusSourceHtml(e)+supervisionHtml(e)
     // Public note
     +(e.note?'<div style="font-size:.82rem;padding:8px 10px;background:var(--bg);border-radius:8px;margin-bottom:10px;border:1px solid var(--border);line-height:1.5">'+e.note+'</div>':'')
     +(e.backupStatus&&e.backupLines&&e.backupLines.length?      '<div style="padding:8px 10px;border-radius:8px;margin-bottom:10px;font-size:.78rem;line-height:1.5;border:1px solid '+(e.backupStatus==='up'?'#b2dfdb':e.backupStatus==='down'?'#ffcdd2':'#ffe082')+';background:'+(e.backupStatus==='up'?'#f0fff8':e.backupStatus==='down'?'#fff5f5':'#fffdf0')+'">'      +'<span style="font-weight:700;color:'+(e.backupStatus==='up'?'#1a7040':e.backupStatus==='down'?'var(--red)':'#7a5800')+'">'      +(e.backupStatus==='up'?'✓':e.backupStatus==='down'?'✕':'~')+' Backup Eiruv (Park Terrace): '+(e.backupStatus==='up'?'Up':e.backupStatus==='down'?'Down':'Passel')+'</span>'      +(e.backupNote?'<div style="color:var(--muted);margin-top:2px;font-size:.72rem">'+e.backupNote+'</div>':'')      +'</div>':'')
@@ -7347,7 +7347,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1229.1608</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1229.1609</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
