@@ -1,0 +1,39 @@
+{
+ "zones": [],
+ "patches": [
+  {
+   "id": "eiruv-mehudar",
+   "fields": {
+    "name": "Squankum Area Eiruv (Lakewood)",
+    "publicOk": true
+   }
+  },
+  {
+   "id": "monsey-chestnut-dexter-park-eruv-section-8",
+   "fields": {
+    "hiddenPublic": true
+   }
+  },
+  {
+   "id": "monsey-haverstraw-eruv-section-25",
+   "appendBoundaryNote": "Carrying between the New City or Pomona eiruv and the Haverstraw eiruv at the Route 202 intersection is not allowed; the Eiruv of Monsey says to cross at Concklin Rd or Route 45 instead. Carrying between sections along Route 202 is practically impossible."
+  },
+  {
+   "id": "monsey-haverstraw-eruv-section-26",
+   "appendBoundaryNote": "Carrying between the New City or Pomona eiruv and the Haverstraw eiruv at the Route 202 intersection is not allowed; the Eiruv of Monsey says to cross at Concklin Rd or Route 45 instead. Carrying between sections along Route 202 is practically impossible."
+  },
+  {
+   "id": "monsey-new-city-eruv",
+   "appendBoundaryNote": "Carrying between the New City or Pomona eiruv and the Haverstraw eiruv at the Route 202 intersection is not allowed; the Eiruv of Monsey says to cross at Concklin Rd or Route 45 instead. Carrying between sections along Route 202 is practically impossible."
+  },
+  {
+   "id": "monsey-pomona-eruv-section-23",
+   "appendBoundaryNote": "Carrying between the New City or Pomona eiruv and the Haverstraw eiruv at the Route 202 intersection is not allowed; the Eiruv of Monsey says to cross at Concklin Rd or Route 45 instead. Carrying between sections along Route 202 is practically impossible."
+  },
+  {
+   "id": "monsey-pomona-eruv-section-24",
+   "appendBoundaryNote": "Carrying between the New City or Pomona eiruv and the Haverstraw eiruv at the Route 202 intersection is not allowed; the Eiruv of Monsey says to cross at Concklin Rd or Route 45 instead. Carrying between sections along Route 202 is practically impossible."
+  }
+ ],
+ "retire": []
+}

@@ -1448,6 +1448,7 @@ const PRIVATE_ZONE_FIELDS = ['statusEmailFrom', 'checkedBy', 'adminNote', 'admin
 const LKW_RX = /lakewood|jackson|toms river|howell|manchester|brick|eiruv mehudar/i;
 function _inLkwBox(c) { return !!(c && c[0] > -74.40 && c[0] < -74.05 && c[1] > 39.90 && c[1] < 40.22); }
 function _hiddenFromPublic(z) {
+  if (z.hiddenPublic === true) return true;   // an admin hid it from visitors (any area)
   if (z.publicOk || /mehudar/i.test(z.name || '')) return false;
   if (LKW_RX.test((z.city || '') + ' ' + (z.name || '') + ' ' + (z.group || ''))) return true;
   if (Array.isArray(z.center) && _inLkwBox(z.center)) return true;
