@@ -982,6 +982,17 @@ Reply with JSON only, no other text:
         const st = ['up', 'down'].includes(it.status) ? it.status : 'unclear';
         return {zoneId: z.id, zoneName: z.name, status: st, note: String(it.note || '').slice(0, 200)};
       });
+      // A dated weekly post ("Status for December 11") that is for an earlier Shabbos than the coming one
+      // can't say anything about this week, whatever the reader thought.
+      if (mail.postT) {
+        const now2 = new Date(), sat = new Date(Date.UTC(now2.getUTCFullYear(), now2.getUTCMonth(), now2.getUTCDate()));
+        sat.setUTCDate(sat.getUTCDate() + ((6 - sat.getUTCDay() + 7) % 7));
+        if ((sat.getTime() - mail.postT) / 864e5 > 4) {
+          const d = new Date(mail.postT).toISOString().slice(0, 10);
+          doc.proposals.forEach(p => { p.status = 'unclear'; p.note = ''; });
+          doc.summary = `The newest post on the site is dated ${d}, which is for an earlier Shabbos. Nothing posted for this week yet.`;
+        }
+      }
       if (ai.is_status_email === false) doc.state = 'ignored';
       // Nothing clear to put on the map: keep it as a record, don't ask the admin (the Friday report lists eiruvin still not confirmed)
       else if (!doc.proposals.some(p => p.status !== 'unclear')) doc.state = 'nochange';
@@ -1252,7 +1263,7 @@ async function fetchStatusPage(url) {
       .replace(/<(item|entry)\b/gi, '\n<p>---</p><$1').replace(/<(pubDate|published|updated)>([^<]*)<\/\1>/gi, '<p>Posted: $2</p>');
   }
   let text = htmlToText(html.slice(0, 2e6));
-  let via = '';
+  let via = '', postT = 0;
   // Status shown inside an embedded Google Sheet/Doc (e.g. Eruv Alerts): read the embed too
   const frames = [...html.matchAll(/<iframe\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)].map(m => m[1].replace(/&amp;/g, '&'))
     .filter(f => /docs\.google\.com\/(spreadsheets|document)|drive\.google\.com/i.test(f)).slice(0, 2);
@@ -1267,13 +1278,13 @@ async function fetchStatusPage(url) {
     try {
       const inner = htmlToText((await getHtml(link.href)).slice(0, 2e6));
       if (inner.replace(/\s+/g, ' ').length > 80) {
-        via = link.label;
+        via = link.label; postT = link.t;
         text = 'Newest status posted on ' + u + ': "' + link.label + '"\n\n' + inner;
       }
     } catch (e) { /* fall back to the list page itself */ }
   }
   const thin = text.replace(/\s+/g, ' ').length < 200;
-  return {url: u, host: new URL(u).host.replace(/^www\./, ''), text, thin, via};
+  return {url: u, host: new URL(u).host.replace(/^www\./, ''), text, thin, via, postT};
 }
 function groupsByUrl(zones) {
   const m = {};
@@ -1398,7 +1409,7 @@ async function pollWebsites(env) {
         upd.textHash = h;
         const doc = await processStatusMail(env, {
           from: 'web@' + page.host, fromName: page.host + ' website', subject: 'Status page: ' + page.host,
-          date: new Date().toUTCString(), receivedAt: new Date().toISOString(), text: page.text,
+          date: new Date().toUTCString(), receivedAt: new Date().toISOString(), text: page.text, postT: page.postT || 0,
           skipIf: d => signature(d) === (mem.resultSig || '') || d.state === 'ignored'
         }, zones, token, pg.zones);
         if (doc) {
