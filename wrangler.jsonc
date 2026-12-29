@@ -12,7 +12,7 @@
     "not_found_handling": "single-page-application",
     // These go to the worker first (everything else is served straight from the files)
     // /seed/* goes to the worker too, so only a signed-in admin can download those files
-    "run_worker_first": ["/eiruv/*", "/eruv/*", "/city/*", "/widget/*", "/seed/*", "/sitemap.xml", "/robots.txt"]
+    "run_worker_first": ["/eiruv/*", "/eruv/*", "/city/*", "/widget/*", "/seed/*", "/sitemap.xml", "/robots.txt", "/.well-known/assetlinks.json"]
   },
   // The API worker (worker/), for the public zone list. The database itself is not public.
   "services": [{"binding": "API", "service": "myeiruv-api"}]

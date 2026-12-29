@@ -15,6 +15,7 @@ export default {
     try {
       if (path === '/robots.txt') return text(`User-agent: *\nAllow: /\nDisallow: /seed/\nDisallow: /worker/\nSitemap: ${SITE}/sitemap.xml\n`, 'text/plain');
       if (path === '/sitemap.xml') return await sitemap(env, ctx);
+      if (path === '/.well-known/assetlinks.json') return assetLinks();
       // One-time update files (some hold maps that are not public yet): admins only
       if (path.startsWith('/seed/')) return await seedFile(req, env);
       const wm = path.match(/^\/widget\/([^/]+)$/);
@@ -31,6 +32,25 @@ export default {
     return env.ASSETS.fetch(req);
   }
 };
+
+/* ── Android app (Google Play) ──
+   assetlinks.json tells Android that the MyEiruv app and this site belong to the same owner,
+   so the app shows the site full screen with no browser address bar.
+   After the app is created in Play Console, copy the "App signing key certificate" SHA-256
+   fingerprint from Play Console > Test and release > App integrity > App signing, and add it below
+   (and the upload key's fingerprint too, so test builds you install yourself also open full screen).
+   Until a fingerprint is added this serves an empty list, which changes nothing. */
+const ANDROID_PACKAGE = 'org.myeiruv.app';
+const ANDROID_FINGERPRINTS = [
+  // 'AA:BB:CC:...'  (SHA-256, 32 pairs separated by colons)
+];
+function assetLinks() {
+  const body = ANDROID_FINGERPRINTS.length ? [{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: {namespace: 'android_app', package_name: ANDROID_PACKAGE, sha256_cert_fingerprints: ANDROID_FINGERPRINTS}
+  }] : [];
+  return new Response(JSON.stringify(body), {headers: {'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*'}});
+}
 
 function text(body, type, status) {
   return new Response(body, {status: status || 200, headers: {'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'public, max-age=600'}});

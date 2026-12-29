@@ -1,0 +1,17 @@
+*.keystore
+*.jks
+*.aab
+*.apk
+*.idsig
+app/
+gradle/
+.gradle/
+build/
+gradlew
+gradlew.bat
+build.gradle
+settings.gradle
+gradle.properties
+local.properties
+manifest-checksum.txt
+store_icon.png

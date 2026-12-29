@@ -9,3 +9,4 @@ node_modules
 site-worker.js
 wrangler.jsonc
 .github
+android

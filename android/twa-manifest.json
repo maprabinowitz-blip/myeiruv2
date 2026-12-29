@@ -1,0 +1,46 @@
+{
+  "packageId": "org.myeiruv.app",
+  "host": "myeiruv.org",
+  "name": "MyEiruv — Know Before You Go",
+  "launcherName": "MyEiruv",
+  "display": "standalone",
+  "themeColor": "#0f1f38",
+  "themeColorDark": "#0a1628",
+  "navigationColor": "#0f1f38",
+  "navigationColorDark": "#0a1628",
+  "navigationDividerColor": "#0f1f38",
+  "navigationDividerColorDark": "#0a1628",
+  "backgroundColor": "#ffffff",
+  "enableNotifications": false,
+  "startUrl": "/",
+  "iconUrl": "https://myeiruv.org/icons/icon-512.png",
+  "maskableIconUrl": "https://myeiruv.org/icons/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./myeiruv-upload.keystore",
+    "alias": "upload"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "appVersion": "1.0.0",
+  "shortcuts": [
+    {"name": "Check an address", "shortName": "Address", "url": "https://myeiruv.org/?tab=check", "chosenIconUrl": "https://myeiruv.org/icons/icon-192.png"},
+    {"name": "Check a route", "shortName": "Route", "url": "https://myeiruv.org/?tab=route", "chosenIconUrl": "https://myeiruv.org/icons/icon-192.png"},
+    {"name": "Eiruv status", "shortName": "Status", "url": "https://myeiruv.org/?tab=status", "chosenIconUrl": "https://myeiruv.org/icons/icon-192.png"}
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://myeiruv.org/manifest.json",
+  "fallbackType": "customtabs",
+  "features": {
+    "locationDelegation": {"enabled": true}
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://myeiruv.org/",
+  "minSdkVersion": 24,
+  "orientation": "default",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": []
+}
