@@ -1292,6 +1292,24 @@ function zoneDisclaimerHtml(){
   return '<div style="font-size:.7rem;line-height:1.45;color:var(--muted);margin:10px 0 4px;padding-top:8px;border-top:1px solid var(--border)">\u26a0\ufe0f For information only. The outline on this map may not be exact and boundaries can change. Always check the weekly status with the eiruv, and confirm with the eiruv and your rav before carrying.</div>';
 }
 /* Lakewood-area maps are still being checked, so only admins see them. Eiruv Mehudar is the exception. */
+/* Admin: show or hide a Lakewood-area zone for the public (sets publicOk) */
+function publicToggleHtml(e){
+  if(!(S.user&&S.user.role==='admin')||!isLakewoodArea(e))return '';
+  var shown=!hiddenFromPublic(e);
+  return '<div style="font-size:.72rem;margin:4px 0 8px;padding:7px 10px;border-radius:8px;background:'+(shown?'#eaf6ee':'#fff4e0')+'">'
+    +(shown?'&#128065; Visitors can see this eiruv.':'&#128274; Hidden from visitors (Lakewood area, admins only).')
+    +(/mehudar/i.test(e.name||'')&&!e.publicOk?'':' <a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="setZonePublic(\''+e.id+'\','+(!shown)+')">'+(shown?'Hide from visitors':'Show to visitors')+'</a>')+'</div>';
+}
+function setZonePublic(id,on){
+  var z=(S._allEruvin||S.eruvin||[]).find(function(x){return x.id===id;})||(S.eruvin||[]).find(function(x){return x.id===id;});
+  if(!z||!window._db||!window._db.setZone)return;
+  window._db.setZone(id,{publicOk:!!on}).then(function(ok){
+    if(ok===false){toast('Could not save: '+(window._lastFsErr||'error'),'err');return;}
+    z.publicOk=!!on;[S.eruvin,S._allEruvin].forEach(function(l){(l||[]).forEach(function(x){if(x.id===id)x.publicOk=!!on;});});
+    toast(on?'Now shown to visitors (about a minute to appear for everyone)':'Hidden from visitors');
+    try{openZoneDetail(id);}catch(_){}
+  });
+}
 function hiddenFromPublic(z){return isLakewoodArea(z)&&!z.publicOk&&!/mehudar/i.test(z.name||'');}
 function _applyPublicFilter(){
   if(!S._allEruvin||!S._pubFiltered)S._allEruvin=S.eruvin;   // the current list is the full one (an admin may have replaced it)
@@ -1351,7 +1369,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1229.0037]');
+console.log('[MyEiruv build v1229.0038]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -2920,7 +2938,7 @@ function showEruvDetail(id){
     +segNotesHtml
     +shulsInZoneHtml(e)
     +zoneDisclaimerHtml()
-    +'<div style="font-size:.7rem;margin:2px 0 8px"><a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="showWidgetCode(\''+e.id+'\')">&#128279; Run this eiruv? Show its status on your website</a></div>'
+    +publicToggleHtml(e)+'<div style="font-size:.7rem;margin:2px 0 8px"><a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="showWidgetCode(\''+e.id+'\')">&#128279; Run this eiruv? Show its status on your website</a></div>'
     // Google Maps embed (if zone has embedUrl)
     // Donate
     +(e.donateUrl?'<a href="'+e.donateUrl+'" target="_blank" style="display:inline-flex;align-items:center;gap:5px;padding:6px 14px;background:#fff0f3;border:1px solid #ffb3c1;border-radius:20px;color:#c0284a;font-size:.78rem;font-weight:600;text-decoration:none;margin-bottom:12px">❤️ Support This Eiruv</a><br>':'')
@@ -7239,7 +7257,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1229.0037</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1229.0038</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
