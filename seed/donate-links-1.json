@@ -1,0 +1,26 @@
+{
+ "zones": [],
+ "retire": [],
+ "patches": [
+  {
+   "id": "la-community-eruv",
+   "fields": {
+    "donateUrl": "https://laeruv.com/donate/"
+   }
+  },
+  {
+   "id": "mtl-greater-hampstead-eruv",
+   "fields": {
+    "donateUrl": "https://adath.shulcloud.com/payment.php"
+   },
+   "appendBoundaryNote": "Support the eiruv: on the payment page, under Type, choose \"Eruv - Support Eruv Montreal\" ($100 per family per year suggested)."
+  },
+  {
+   "id": "mtl-cote-st-luc-eruv",
+   "fields": {
+    "donateUrl": "https://adath.shulcloud.com/payment.php"
+   },
+   "appendBoundaryNote": "Support the eiruv: on the payment page, under Type, choose \"Eruv - Support Eruv Montreal\" ($100 per family per year suggested)."
+  }
+ ]
+}
