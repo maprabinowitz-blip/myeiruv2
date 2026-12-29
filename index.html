@@ -1369,7 +1369,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1229.0047]');
+console.log('[MyEiruv build v1229.1407]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -2720,7 +2720,7 @@ function renderEruvList(){
   var lbl=document.getElementById('eruvListLbl');
   if(lbl)lbl.innerHTML=cf?'Eiruvin in '+cf.name+' ('+list.length+') <button class="city-clear" onclick="clearCityFilter()">Show all \u00d7</button>':'All Eiruvin';
   if(cf&&!list.length){
-    document.getElementById('eruvList').innerHTML='<div class="list-empty">No eiruvin on MyEiruv in '+cf.name+' yet.</div>';
+    document.getElementById('eruvList').innerHTML='<div class="list-empty">No eiruvin on MyEiruv in '+cf.name+' yet. <a href="#" onclick="openEiruvSubmit(\''+_esc(cf.name).replace(/\'/g,'')+'\');return false">Know one? Tell us</a></div>';
     return;
   }
   var lkwTop=cf&&(LKW_RX.test(cf.name)||list.some(isLakewoodArea))?lakewoodNoticeHtml({city:'Lakewood'}):'';
@@ -4075,6 +4075,8 @@ function renderAdmin(sec){
         var html=fsWarn+'<span class="adm-sec">Overview</span><div class="adm-stats"><div class="sbox"><div class="sbox-n">'+S.eruvin.length+'</div><div class="sbox-l">Zones</div></div><div class="sbox"><div class="sbox-n" style="color:var(--green)">'+up+'</div><div class="sbox-l">Up</div></div><div class="sbox"><div class="sbox-n" style="color:var(--amber)">'+rv+'</div><div class="sbox-l">Review</div></div><div class="sbox"><div class="sbox-n" style="color:var(--red)">'+dn+'</div><div class="sbox-l">Down</div></div></div>';
     html+='<div class="adm-stats" style="margin-top:6px"><div class="sbox"><div class="sbox-n">'+(S.shuls||[]).length+'</div><div class="sbox-l">Shuls</div></div><div class="sbox"><div class="sbox-n">'+users.length+'</div><div class="sbox-l">Users</div></div><div class="sbox"><div class="sbox-n">'+conts.length+'</div><div class="sbox-l">Contractors</div></div></div>';
     if(pend.length){html+='<span class="adm-sec">Pending Applications</span>';pend.forEach(function(u){html+='<div class="acard"><div class="acard-row"><div><div class="acard-nm">'+u.name+'</div><div class="acard-mt">'+u.email+'</div></div><span class="badge b-rv">Pending</span></div><div class="act-row"><button class="act-btn ap" onclick="approveC(\''+u.email+'\')">Approve</button><button class="act-btn ar" onclick="rejectC(\''+u.email+'\')">Reject</button></div></div>';});}
+    html+='<span class="adm-sec" style="margin-top:10px">Eiruvin sent in by visitors</span><div id="eiruvSubList"></div>';
+    setTimeout(loadEiruvSubmissions,0);
     html+='<span class="adm-sec" style="margin-top:10px">Zone check</span>';
     html+='<div class="acard"><div class="acard-row"><div><div class="acard-nm">Check all zones</div><div class="acard-mt">Looks at every zone on the site for outlines that cross themselves, repeated points, misplaced exclusions, broken links and zones entered twice. Changes nothing.</div></div></div><div class="act-row"><button class="act-btn ap" onclick="checkZones()">Check all zones</button><button class="act-btn ao" id="zoneCheckCopy" style="display:none" onclick="copyZoneCheck()">Copy report</button><button class="act-btn ao" id="zoneCheckData" style="display:none" onclick="copyZoneData()">Copy faulty outlines</button></div><pre id="zoneCheckOut" style="display:none;margin-top:8px;max-height:260px;overflow:auto;font-size:.68rem;line-height:1.45;white-space:pre-wrap;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:8px 10px;font-family:ui-monospace,Menlo,Consolas,monospace"></pre></div>';
     body.innerHTML=html;
@@ -6660,6 +6662,51 @@ function editShul(id){
     box.remove();toast('Saved','ok');renderAdmin('shuls');
   };
 }
+/* Visitors tell us about an eiruv we don't have */
+function openEiruvSubmit(town){
+  var box=document.getElementById('eiruvSubmitBox');if(box)box.remove();
+  box=document.createElement('div');box.id='eiruvSubmitBox';
+  box.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(10,22,40,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+  var f=function(k,l,v,ph){return '<div class="fg" style="margin-bottom:8px"><label class="lbl">'+l+'</label><input class="fi" id="es_'+k+'" value="'+_esc(v||'')+'" placeholder="'+_esc(ph||'')+'" maxlength="300" autocomplete="off" style="padding:7px 10px;font-size:.82rem"></div>';};
+  box.innerHTML='<form onsubmit="return false" style="background:#fff;border-radius:14px;max-width:420px;width:100%;max-height:90vh;overflow:auto;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.3)">'
+    +'<div style="font-weight:700;font-size:1rem;color:var(--navy);margin-bottom:2px">Tell us about an eiruv</div>'
+    +'<div style="font-size:.74rem;color:var(--muted);margin-bottom:10px">Missing an eiruv? Send what you know and we\u2019ll look into adding it.</div>'
+    +f('name','Eiruv name','','e.g. Kew Gardens Hills Eruv')+f('town','Town',town,'Town, state')
+    +f('link','Website or map link (optional)','','eruv website, Google map or PDF link')
+    +'<div class="fg" style="margin-bottom:8px"><label class="lbl">Anything else (optional)</label><textarea class="fi" id="es_note" maxlength="600" rows="2" style="padding:7px 10px;font-size:.82rem"></textarea></div>'
+    +f('from','Your email (optional)','','so we can reply')
+    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button type="button" class="btn" style="padding:7px 14px" onclick="document.getElementById(\'eiruvSubmitBox\').remove()">Cancel</button>'
+    +'<button type="button" class="btn btn-navy" style="padding:7px 14px" id="es_send">Send</button></div></form>';
+  document.body.appendChild(box);
+  box.addEventListener('click',function(ev){if(ev.target===box)box.remove();});
+  document.getElementById('es_send').onclick=function(){
+    var g=function(k){var el=document.getElementById('es_'+k);return el?el.value.trim():'';};
+    var body={name:g('name'),town:g('town'),link:g('link'),note:g('note'),from:g('from')};
+    if(!body.name&&!body.town){toast('Please enter the eiruv name or town','err');return;}
+    var btn=this;btn.disabled=true;btn.textContent='Sending\u2026';
+    fetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':'eiruv-submit'},body:JSON.stringify(body)})
+      .then(function(r){return r.json();}).then(function(r){
+        if(r&&r.ok){toast('Thank you! We\u2019ll look into it.','ok');box.remove();}
+        else{toast((r&&r.error)||'Could not send. Please try again.','err');btn.disabled=false;btn.textContent='Send';}
+      }).catch(function(){toast('Could not send. Please try again.','err');btn.disabled=false;btn.textContent='Send';});
+  };
+}
+function loadEiruvSubmissions(){
+  var el=document.getElementById('eiruvSubList');if(!el)return;
+  el.innerHTML='<div style="font-size:.74rem;color:var(--muted)">Loading\u2026</div>';
+  _zohoCall('eiruv-submissions').then(function(r){
+    if(!r||!r.ok){el.innerHTML='<div style="font-size:.74rem;color:#e5534b">'+_esc((r&&r.error)||'Could not load')+'</div>';return;}
+    var list=r.items||[];
+    if(!list.length){el.innerHTML='<div style="font-size:.74rem;color:var(--muted)">Nothing waiting.</div>';return;}
+    el.innerHTML=list.map(function(x){
+      return '<div class="acard"><div class="acard-nm">'+_esc(x.name||'(no name)')+(x.town?' <span style="font-weight:400;color:var(--muted)">\u00b7 '+_esc(x.town)+'</span>':'')+'</div>'
+        +(x.link?'<div class="acard-mt"><a href="'+_esc(x.link)+'" target="_blank" rel="noopener" style="color:var(--blue)">'+_esc(x.link)+'</a></div>':'')
+        +(x.note?'<div style="font-size:.74rem;margin:3px 0">'+_esc(x.note)+'</div>':'')
+        +'<div class="acard-mt">'+_esc(x.from||'no email')+' \u00b7 '+_esc((x.at||'').slice(0,10))+'</div>'
+        +'<div class="act-row"><button class="act-btn" onclick="this.disabled=true;_zohoCall(\'eiruv-submission-done\',{id:\''+_esc(x.id)+'\'}).then(loadEiruvSubmissions)">Done</button></div></div>';
+    }).join('');
+  });
+}
 function loadShulSuggestions(){
   var el=document.getElementById('shulSugList');if(!el)return;
   el.innerHTML='<div style="font-size:.74rem;color:var(--muted)">Loading…</div>';
@@ -7263,8 +7310,8 @@ checkResetToken();
     <span class="sf-more">⚠️ <strong style="color:#e8c07a">For information only.</strong> MyEiruv takes no halachic or legal responsibility for any eiruv boundary, status or connection shown. Before carrying on Shabbos, please consult your rav and/or the local eiruv rav or mashgiach.</span>
   </button>
   <nav class="sf-side">
-    <a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1229.0047</span></span>
+    <a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1229.1407</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>

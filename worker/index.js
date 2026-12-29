@@ -38,6 +38,8 @@ export default {
         else if (action === 'friday-report') r = await fridayReport(env, true);
         else if (action === 'shul-suggestions') r = await shulSuggestions(env);
         else if (action === 'shul-suggestion-done') r = await shulSuggestionDone(env, String(body.id || ''));
+        else if (action === 'eiruv-submissions') r = await eiruvSubmissions(env);
+        else if (action === 'eiruv-submission-done') r = await eiruvSubmissionDone(env, String(body.id || ''));
         else if (action === 'mail-list') r = await mailList(env, Number(body.limit) || 40, String(body.folder || 'inbox'));
         else if (action === 'mail-read') r = await mailRead(env, String(body.id || ''), String(body.folderId || ''));
         else if (action === 'map-find') r = await mapFind(String(body.url || ''));
@@ -52,6 +54,12 @@ export default {
         } else r = await pollZoho(env, true);
         return json(r, r.ok ? 200 : 400, allow);
       } catch (e) { return json({ok: false, error: String(e && e.message || e)}, 500, allow); }
+    }
+
+    // Visitors tell us about an eiruv that is missing; kept for the admin and emailed
+    if (action === 'eiruv-submit') {
+      try { const r = await eiruvSubmit(env, body, req); return json(r, r.ok ? 200 : 400, allow); }
+      catch (e) { return json({ok: false, error: 'Could not send right now. Please try again later.'}, 500, allow); }
     }
 
     // Visitors send Shabbos times or a missing shul; kept for the admin to check
@@ -1599,4 +1607,45 @@ async function shulSuggestionDone(env, id) {
   const cur = (await fsGet(env, 'config/shulSuggestions', token)) || {};
   const items = (Array.isArray(cur.items) ? cur.items : []).filter(x => x.id !== id);
   return {ok: await fsPatch(env, 'config/shulSuggestions', {items}, token)};
+}
+
+/* Eiruv submissions from visitors: kept in config/eiruvSubmissions, emailed to the admin. */
+async function eiruvSubmit(env, body, req) {
+  const ip = req.headers.get('CF-Connecting-IP') || 'x';
+  const key = new Request('https://api.myeiruv.org/__eiruv-rate/' + encodeURIComponent(ip));
+  if (await caches.default.match(key)) return {ok: false, error: 'Please wait a minute before sending another.'};
+  const link = _cut(body.link, 400);
+  const item = {id: 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(),
+    name: _cut(body.name, 120), town: _cut(body.town, 120), link: /^https?:\/\/\S+$/i.test(link) ? link : (link ? 'https://' + link.replace(/^\/+/, '') : ''),
+    note: _cut(body.note, 600), from: _cut(body.from, 120)};
+  if (!item.name && !item.town) return {ok: false, error: 'Please enter the eiruv name or town.'};
+  const token = await cronToken(env);
+  if (!token) return {ok: false, error: 'Could not send right now. Please try again later.'};
+  const cur = (await fsGet(env, 'config/eiruvSubmissions', token)) || {};
+  const items = (Array.isArray(cur.items) ? cur.items : []).slice(-199);
+  items.push(item);
+  if (!(await fsPatch(env, 'config/eiruvSubmissions', {items}, token))) return {ok: false, error: 'Could not send right now. Please try again later.'};
+  await caches.default.put(key, new Response('1', {headers: {'Cache-Control': 'max-age=60'}}));
+  if (env.BREVO_KEY) {
+    const e = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const msg = {sender: {name: 'MyEiruv', email: 'noreply@myeiruv.org'}, to: [{email: env.ADMIN_EMAIL || 'info@myeiruv.org'}],
+      subject: `Eiruv sent in: ${item.name || item.town}`,
+      htmlContent: `<p><b>${e(item.name) || '(no name)'}</b>${item.town ? ' · ' + e(item.town) : ''}</p>${item.link ? `<p><a href="${e(item.link)}">${e(item.link)}</a></p>` : ''}${item.note ? `<p>${e(item.note)}</p>` : ''}<p>From: ${e(item.from) || 'no email'}</p><p>Also in MyEiruv → Admin → Updates → Sent in by visitors.</p>`};
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(item.from)) msg.replyTo = {email: item.from};
+    fetch('https://api.brevo.com/v3/smtp/email', {method: 'POST', headers: {'Content-Type': 'application/json', 'api-key': env.BREVO_KEY}, body: JSON.stringify(msg)}).catch(() => {});
+  }
+  return {ok: true};
+}
+async function eiruvSubmissions(env) {
+  const token = await cronToken(env);
+  if (!token) return {ok: false, error: 'The site could not sign in to its database.'};
+  const cur = (await fsGet(env, 'config/eiruvSubmissions', token)) || {};
+  return {ok: true, items: (Array.isArray(cur.items) ? cur.items : []).slice().reverse()};
+}
+async function eiruvSubmissionDone(env, id) {
+  const token = await cronToken(env);
+  if (!token) return {ok: false, error: 'The site could not sign in to its database.'};
+  const cur = (await fsGet(env, 'config/eiruvSubmissions', token)) || {};
+  const items = (Array.isArray(cur.items) ? cur.items : []).filter(x => x.id !== id);
+  return {ok: await fsPatch(env, 'config/eiruvSubmissions', {items}, token)};
 }
