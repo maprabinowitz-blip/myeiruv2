@@ -103,6 +103,8 @@ header{
 .hbtn-ghost:hover{background:rgba(255,255,255,.23);}
 .hbtn-gold{background:var(--gold);color:#fff;}
 .hbtn-gold:hover{filter:brightness(1.1);}
+.hdr-ico{width:38px;height:38px;min-height:0!important;margin-left:6px;border-radius:50%;background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.25);font-size:1.05rem;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s;padding:0}
+.hdr-ico:hover{background:rgba(255,255,255,.26)}
 .signin-pill{display:flex;align-items:center;gap:6px;padding:7px 14px;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.28);border-radius:100px;cursor:pointer;color:#fff;font-size:.8rem;font-weight:500;transition:all .18s;font-family:inherit;}
 .signin-pill:hover{background:rgba(255,255,255,.26);}
 .hdr-act{display:flex;align-items:center;gap:5px;padding:7px 13px;background:#fff;color:var(--navy);border:none;border-radius:100px;cursor:pointer;font-size:.8rem;font-weight:700;font-family:inherit;box-shadow:0 1px 4px rgba(0,0,0,.15);transition:transform .12s;}
@@ -663,10 +665,10 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
   </div>
   <div class="hdr-r">
     <!-- admin/contractor actions moved into user pill dropdown -->
-    <button class="signin-pill" id="signinPill" onclick="openModal('vMain')">
-      <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="rgba(255,255,255,.9)" stroke-width="1.2"/><path d="M2 13c0-2.8 2.2-5 5-5s5 2.2 5 5" stroke="rgba(255,255,255,.9)" stroke-width="1.2" stroke-linecap="round"/></svg>
-      Sign In
-    </button>
+    <div class="signin-pill" id="signinPill" style="padding:0;gap:0;background:none;border:none">
+      <button class="hdr-ico" onclick="goAlerts()" title="Shabbos alerts" aria-label="Shabbos alerts">&#128276;</button>
+      <button class="hdr-ico" onclick="openModal('vMain')" title="Sign in · manage your eiruv" aria-label="Sign in">&#128736;&#65039;</button>
+    </div>
     <button class="hdr-act" id="hdrAdminBtn" style="display:none" onclick="openAdmin()">&#9881;&#65039; <span>Admin</span></button>
     <button class="hdr-act" id="hdrZonesBtn" style="display:none" onclick="openCtDash()">&#128203; <span>My Zones</span></button>
     <div style="position:relative;display:none;margin-left:4px" id="userPillWrap">
@@ -682,7 +684,7 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
           <div class="u-drop-badge" id="dRole">User</div>
         </div>
         <button class="u-drop-it" onclick="goAlerts()">&#128276; My Alerts</button>
-        <button class="u-drop-it" id="becomeContractorBtn" onclick="closeDrop();openContractorApply()" style="display:none">🔨 Become a Contractor</button>
+        <button class="u-drop-it" id="becomeContractorBtn" onclick="closeDrop();openContractorApply()" style="display:none">🛠 Manage your eiruv</button>
         <div class="u-drop-sep"></div>
         <a class="u-drop-it" href="/privacy.html#delete-account" style="text-decoration:none;box-sizing:border-box">&#128465;&#65039; Delete my account</a>
         <button class="u-drop-it red" onclick="doSignOut()">Sign Out</button>
@@ -1565,7 +1567,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1230.1445]');
+console.log('[MyEiruv build v1230.1446]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -7591,7 +7593,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openAbout();return false">About</a><a href="#" onclick="openContact();return false">Contact</a><a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1230.1445</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1230.1446</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
