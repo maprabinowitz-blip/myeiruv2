@@ -476,6 +476,24 @@ header{
 
 
 /* Search result status and notes */
+.res-notes-btn.has-warn{background:#fff;border-color:#f0c9c9;color:#b42318}
+.ns-row{display:flex;gap:7px;align-items:flex-start}
+.ns-ico{width:7px;height:7px;border-radius:50%;margin-top:6px;flex-shrink:0;font-size:0}
+.ns-item{background:none!important;border:none!important;border-radius:8px;padding:6px 6px!important;margin-bottom:1px!important}
+.ns-item.loc{cursor:pointer}.ns-item.loc:hover{background:#f4f7fb!important}
+.ns-item.lv-warn .ns-ico{background:#e5484d}
+.ns-item.lv-caution .ns-ico{background:#f5a623}
+.ns-item.lv-warn .ns-txt,.ns-item.lv-caution .ns-txt{font-size:.78rem;color:var(--text)}
+.ns-txt b{font-weight:600;color:var(--navy)}
+.ns-tag{font-size:.6rem!important;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-bottom:1px;color:var(--muted)!important}
+.ns-item.lv-warn .ns-tag{color:#c0392b!important}
+.ns-item.lv-info .ns-txt{font-size:.72rem;color:var(--muted)}
+.ns-sec{font-size:.62rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:4px 6px 2px;display:flex;align-items:center;gap:6px}
+.ns-sec i{width:7px;height:7px;border-radius:50%;background:#e5484d;display:inline-block}
+.ns-more{margin-top:6px;border-top:1px solid var(--border);padding-top:2px}.ns-more summary{cursor:pointer;font-size:.62rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:6px}
+.ns-none{font-size:.74rem;color:var(--muted);padding:4px 6px 6px}
+.ns-item.on{background:#fff6e0!important}
+
 .res-st{display:flex;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap}
 .res-pill{color:#fff;font-size:.72rem;font-weight:700;padding:2px 9px;border-radius:999px}
 .res-when{font-size:.72rem;color:var(--muted)}
@@ -1365,6 +1383,20 @@ function supervisionHtml(z,small){
   return '<div class="st-sup" style="font-size:'+(small?'.74rem':'.8rem')+';margin-top:3px">\ud83d\udcdc Under the supervision of <strong>'+_stEsc(z.supervision)+'</strong></div>';
 }
 // Where to check this eruv's weekly status: its website and/or hotline
+/* How much a note matters: 'warn' (you can't carry somewhere), 'caution' (only part / be careful), 'info' (who checks, links, background) */
+var _NOTE_WARN=/\b(not (be )?(in|included|within|part of)|n['’]t (in|included)|outside|excluded|exclud|may not|must not|do not|don['’]t|forbidden|not allowed|no carrying|cannot|can['’]t|karpaf|karfif|never)\b/i;
+var _NOTE_CAUT=/\b(only (the|part|one|on)|part of|partly|careful|care must|caution|be sure|make sure|so that|check (that|both|with)|use the official map|not exact|until)\b/i;
+var _NOTE_INFO=/^(checked by|status|weekly status|info|hotline|website|contact|supervis|under the|the eiruv is under|from the eiruv|mashgichim|run by|donat|tap the dots|boundary notes)/i;
+function _noteLevel(text,kind){
+  if(kind==='out')return 'warn';
+  if(kind==='part')return 'caution';
+  if(kind==='in'||kind==='conn')return /\b(make sure|its own checking)\b/i.test(text||'')?'caution':'info';
+  var t=String(text||'');
+  if(_NOTE_INFO.test(t.trim()))return 'info';
+  if(_NOTE_WARN.test(t))return 'warn';
+  if(_NOTE_CAUT.test(t))return 'caution';
+  return 'info';
+}
 /* ── Search result: status line and notes ── */
 function resStatusHtml(e){
   var st=stOf(e),out='';
@@ -1378,8 +1410,8 @@ function resStatusHtml(e){
   if(e.hotline)ver.push('<a href="tel:'+_stEsc(String(e.hotline).replace(/[^0-9+]/g,''))+'" style="white-space:nowrap">\u260e '+_stEsc(e.hotline)+'</a>');
   if(ver.length)out+='<div class="res-ver">'+(st==='up'?'Status from: ':'Verify status: ')+ver.join(' \u00b7 ')+'</div>';
   else if(st!=='up'&&st!=='down')out+='<div class="res-ver">Check with the eiruv before Shabbos.</div>';
-  var n=_zoneNotes(e).length;
-  out+='<div class="res-notes"><button type="button" class="res-notes-btn" onclick="openZoneNotes(\''+e.id+'\')">\ud83d\udcdd Notes'+(n?' ('+n+')':'')+'</button><span>Always read the notes before carrying.</span></div>';
+  var nl=_zoneNotes(e),w=nl.filter(function(x){return x.level==='warn';}).length;
+  out+='<div class="res-notes"><button type="button" class="res-notes-btn'+(w?' has-warn':'')+'" onclick="openZoneNotes(\''+e.id+'\')">'+(w?'\ud83d\udcdd Notes \u00b7 <span style="color:#e5484d">\u25cf</span> '+w:'\ud83d\udcdd Notes'+(nl.length?' ('+nl.length+')':''))+'</button><span>Always read the notes before carrying.</span></div>';
   return out;
 }
 function _resWhen(e){
@@ -1409,13 +1441,15 @@ function _zoneNotes(e){
     out.push({tag:'Not included',kind:'out',text:[x.name,x.note].filter(Boolean).join(' \u2014 ')||'Area not included in the eiruv',geo:{type:'Polygon',coordinates:[c.concat([c[0]])]}});
   });
   (e.locationNotes||[]).forEach(function(n){out.push({tag:'Note',text:n.text||n.title||'',geo:{type:'Point',coordinates:[n.lng,n.lat]}});});
+  out.forEach(function(n){n.level=n.tag==='Update'?'caution':_noteLevel(n.text,n.kind);});
   var seen={},grouped=[];
   out.forEach(function(n){
     var k=(n.tag||'')+'|'+n.text;
     if(seen[k]){var g=seen[k];if(n.geo){g.geos=(g.geos||(g.geo?[g.geo]:[]));g.geos.push(n.geo);g.geo=g.geo||n.geo;}return;}
     seen[k]=n;grouped.push(n);
   });
-  return grouped;
+  var rank={warn:0,caution:1,info:2};
+  return grouped.map(function(n,i){n._i=i;return n;}).sort(function(a,b){return rank[a.level]-rank[b.level]||a._i-b._i;});
 }
 function openZoneNotes(id){
   var e=(S.eruvin||[]).find(function(x){return x.id===id;});if(!e)return;
@@ -1424,11 +1458,20 @@ function openZoneNotes(id){
   box=document.createElement('div');box.id='notesSheet';box.className='notes-sheet';
   var located=list.filter(function(n){return n.geo;}).length;
   box.innerHTML='<div class="ns-hd"><div><div class="ns-t">'+_stEsc(e.name)+'</div><div class="ns-s">Notes \u00b7 read before carrying'+(located?' \u00b7 tap a \ud83d\udccd note to see it on the map':'')+'</div></div><button class="ns-x" onclick="closeZoneNotes()" aria-label="Close">\u2715</button></div>'
-    +'<div class="ns-list">'+(list.length?list.map(function(n,i){
-      return '<div class="ns-item'+(n.geo?' loc':'')+'"'+(n.geo?' onclick="showNoteOnMap('+i+')"':'')+'>'
-        +(n.tag?'<div class="ns-tag" style="color:'+(n.kind==='out'?'#d94040':n.kind==='in'||n.kind==='conn'?'#2e9e5b':n.kind==='part'?'#b88600':'var(--blue)')+'">'+(n.geo?'\ud83d\udccd ':'')+_stEsc(n.tag)+(n.geos&&n.geos.length>1?' \u00b7 '+n.geos.length+' places':'')+'</div>':'')
-        +'<div class="ns-txt">'+_stEsc(n.text)+'</div></div>';
-    }).join(''):'<div class="ns-txt" style="color:var(--muted)">No notes for this eiruv. Still check the boundaries with the eiruv before carrying.</div>')+'</div>';
+    +'<div class="ns-list">'+(list.length?(function(){
+      var row=function(n,i){
+        var ico=n.level!=='info'?'\u2022':'';
+        var tx=_stEsc(n.text),m=tx.match(/^([^:]{2,40}):\s(.+)$/);if(m)tx='<b>'+m[1]+'</b> \u2014 '+m[2];
+        return '<div class="ns-item lv-'+n.level+(n.geo?' loc':'')+'"'+(n.geo?' onclick="showNoteOnMap('+i+')"':'')+'>'
+          +'<div class="ns-row">'+(ico?'<span class="ns-ico">'+ico+'</span>':'')+'<div style="flex:1;min-width:0">'
+          +((n.tag||n.geo)?'<div class="ns-tag">'+(n.geo?'\ud83d\udccd ':'')+_stEsc(n.tag||'Note')+(n.geos&&n.geos.length>1?' \u00b7 '+n.geos.length+' places':'')+'</div>':'')
+          +'<div class="ns-txt">'+tx+'</div></div></div></div>';
+      };
+      var imp='',oth='';
+      list.forEach(function(n,i){if(n.level==='info')oth+=row(n,i);else imp+=row(n,i);});
+      return (imp?'<div class="ns-sec"><i></i>Where you can\u2019t carry \u00b7 be careful</div>'+imp:'<div class="ns-none">No warnings listed. Still read the notes below.</div>')
+        +(oth?'<details class="ns-more"'+(imp?'':' open')+'><summary>Other information</summary>'+oth+'</details>':'');
+    })():'<div class="ns-txt" style="color:var(--muted)">No notes for this eiruv. Still check the boundaries with the eiruv before carrying.</div>')+'</div>';
   document.body.appendChild(box);
 }
 function closeZoneNotes(){var b=document.getElementById('notesSheet');if(b)b.remove();_clearNoteHl();}
@@ -1509,7 +1552,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1230.0003]');
+console.log('[MyEiruv build v1230.0005]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -7474,7 +7517,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1230.0003</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1230.0005</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
