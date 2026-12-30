@@ -1383,7 +1383,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1229.2350]');
+console.log('[MyEiruv build v1229.2353]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -7235,10 +7235,7 @@ window._db = {
     return d.zones;
   },
   async loadZonesSmart() {
-    if (this._staff()) {
-      const zs = await this.loadZones();
-      if (zs) { S._zonesFromApi = false; return zs; }   // refused (e.g. sign-in not restored yet): use the public list
-    }
+    // Everyone, admins too, sees the fast cached list first; admins then switch to the live database in the background
     // 1) the area on screen first, so the map fills in right away
     let nearDone = false, fullDone = false;
     try {
@@ -7277,15 +7274,18 @@ window._db = {
 
   /* ── BOOT: load everything in parallel ────────────────────── */
   async bootAll() {
-    const [zones, users, contractors, shuls] = await Promise.all([
-      this.loadZonesSmart(), this.loadUsers(),
-      this.loadContractors(), this.loadShuls()
-    ]);
-
+    // Outlines first: the map shouldn't wait for the user, contractor and shul lists
+    const rest = Promise.all([this.loadUsers(), this.loadContractors(), this.loadShuls()]);
+    const zones = await this.loadZonesSmart();
     if (zones?.length) {
       S._allEruvin = zones.filter(z => z && z.id).map(z => Object.assign({}, z, {exclusions:z.exclusions||[], adjacency:z.adjacency||[]}));
       S.eruvin = S._allEruvin; S._pubFiltered = false; _applyPublicFilter();
+      window._zonesLoaded = true;
+      if (window._mapLoaded) { try { _renderAllMapData(); } catch (_) {} } else { window._zonesReady = true; }
     }
+    // Admins and contractors: swap in the live database (includes hidden zones) once it arrives
+    if (this._staff()) { setTimeout(() => { this.reloadZonesForStaff().catch(() => {}); }, 0); }
+    const [users, contractors, shuls] = await rest;
     window._fsUsers       = users       || [];
     window._fsContractors = contractors || [];
     S.shuls               = shuls       || [];
@@ -7293,7 +7293,7 @@ window._db = {
     console.log(`[MyEiruv] zones:${S.eruvin.length} shuls:${S.shuls.length} users:${window._fsUsers.length}`);
 
     window._zonesLoaded = true;
-    if (window._mapLoaded) { _renderAllMapData(); }
+    if (window._mapLoaded) { try { _renderAllMapData(); } catch (_) {} }   // shuls are in now
     else                   { window._zonesReady = true; }
     setTimeout(function(){ if(window._mapLoaded)openDeepLink(); }, 300);
     // Refresh contractor dashboard and admin panel if open after zones load
@@ -7347,7 +7347,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1229.2350</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1229.2353</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
