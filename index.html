@@ -647,7 +647,7 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
     <line x1="1" y1="3.8" x2="1" y2="5.5" stroke="#7aaace" stroke-width="1" stroke-linecap="round"/>
    </g>
   </g>
-  <text id="lgNote" x="0" y="0" font-size="6" fill="#e8c84a" opacity="0" style="font-family:serif">&#9834;</text>
+  <text id="lgNote" x="0" y="0" font-size="10" fill="#f3d35a" opacity="0" style="font-family:serif">&#9834;</text>
   <!-- Skyline silhouette -->
   <g fill="#1e3a5a" opacity="0.95">
     <rect x="48" y="38" width="12" height="20"/>
@@ -1575,7 +1575,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1230.1455]');
+console.log('[MyEiruv build v1230.1459]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -7602,7 +7602,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openAbout();return false">About</a><a href="#" onclick="openContact();return false">Contact</a><a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1230.1455</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1230.1459</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
@@ -7694,50 +7694,76 @@ var PDF_MAPS=[
 })();
 </script>
 <script>
-/* Logo bird: flies from the pole to the shul dome, sings, flies on to the other pole and turns around. Repeats both ways. */
+/* Logo bird: pole -> shul dome (sings) -> other pole, then back the same way.
+   While the visitor is using the site it lands wherever it is and quietly watches them; it carries on once they stop. */
 (function(){
   var g=document.getElementById('lgBird'),flip=document.getElementById('lgBirdFlip'),side=document.getElementById('lgSide'),
       front=document.getElementById('lgFront'),wing=document.getElementById('lgWing'),note=document.getElementById('lgNote'),
       beakF=document.getElementById('lgBeakF');
   if(!g||!flip)return;
   if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  function wireY(x){var t=(x-30)/200;return 22*(1-t)*(1-t)+2*8*t*(1-t)+22*t*t;}   // the wire: M30 22 Q130 8 230 22
-  var L={x:42,y:wireY(42)},R={x:218,y:wireY(218)},DOME={x:130,y:31.5};          // feet positions; dome top of the shul
-  var at=L,dir=1;
+  function wireY(x){var t=(x-30)/200;return 22*(1-t)*(1-t)+2*8*t*(1-t)+22*t*t;}
+  var L={x:42,y:wireY(42)},R={x:218,y:wireY(218)},DOME={x:130,y:31.5};
+  var at={x:L.x,y:L.y},dir=1,lastAct=0,IDLE=12000;
+  ['pointerdown','keydown','wheel','touchstart','input'].forEach(function(ev){document.addEventListener(ev,function(){lastAct=Date.now();},{passive:true,capture:true});});
+  function busy(){return Date.now()-lastAct<IDLE;}
   function place(x,y,face){g.setAttribute('transform','translate('+x.toFixed(2)+','+(y-5.5).toFixed(2)+')');flip.setAttribute('transform',face<0?'scale(-1,1)':'');}
   function wait(ms){return new Promise(function(r){setTimeout(r,ms);});}
-  function anim(ms,step){return new Promise(function(r){var t0=performance.now();(function f(now){var k=Math.min(1,(now-t0)/ms);step(k);if(k<1)requestAnimationFrame(f);else r();})(t0);});}
+  function anim(ms,step,stopIf){return new Promise(function(r){var t0=performance.now();(function f(now){var k=Math.min(1,(now-t0)/ms);step(k);if(stopIf&&stopIf()){r(false);return;}if(k<1)requestAnimationFrame(f);else r(true);})(t0);});}
   function ease(k){return k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;}
+  function faceUser(on){side.style.display=on?'none':'';front.style.display=on?'':'none';flip.setAttribute('transform',!on&&dir<0?'scale(-1,1)':'');}
+  function flap(k){wing.setAttribute('d',Math.sin(k*Math.PI*16)>0?'M-6,0 Q-3,-8 2,-1':'M-6,0 Q-2,2 2,-1');}
+  // nearest perch below the bird: the dome if it's over the shul, otherwise the wire
+  function perchUnder(x){return Math.abs(x-130)<12?{x:x,y:DOME.y+Math.abs(x-130)*.5}:{x:Math.max(L.x,Math.min(R.x,x)),y:wireY(Math.max(L.x,Math.min(R.x,x)))};}
+  async function glideDown(){
+    var from={x:at.x,y:at.y},to=perchUnder(at.x);
+    await anim(450,function(k){var e=ease(k);place(from.x+(to.x-from.x)*e,from.y+(to.y-from.y)*e,dir);flap(k*.5);});
+    wing.setAttribute('d','M-6,0 Q-2,-4 2,-1');at=to;
+  }
   async function fly(to){
-    var from=at,dx=to.x-from.x,dist=Math.hypot(dx,to.y-from.y);
-    await anim(Math.max(900,dist*11),function(k){
-      var e=ease(k),x=from.x+dx*e,y=from.y+(to.y-from.y)*e-Math.sin(Math.PI*k)*Math.min(12,dist*.12);
-      place(x,Math.max(6,y),dir);
-      wing.setAttribute('d',Math.sin(k*Math.PI*16)>0?'M-6,0 Q-3,-8 2,-1':'M-6,0 Q-2,2 2,-1');
-    });
-    wing.setAttribute('d','M-6,0 Q-2,-4 2,-1');at=to;place(at.x,at.y,dir);
+    var from={x:at.x,y:at.y},dx=to.x-from.x,dist=Math.hypot(dx,to.y-from.y);
+    var done=await anim(Math.max(900,dist*11),function(k){
+      var e=ease(k),x=from.x+dx*e,y=Math.max(6,from.y+(to.y-from.y)*e-Math.sin(Math.PI*k)*Math.min(12,dist*.12));
+      at={x:x,y:y};place(x,y,dir);flap(k);
+    },busy);
+    if(!done){await glideDown();return false;}
+    wing.setAttribute('d','M-6,0 Q-2,-4 2,-1');at={x:to.x,y:to.y};place(at.x,at.y,dir);return true;
   }
   async function sing(){
-    side.style.display='none';front.style.display='';flip.setAttribute('transform','');   // looks straight at you
-    await wait(500);
+    faceUser(true);await wait(500);
     for(var i=0;i<3;i++){
       beakF.setAttribute('points','-1,-2.6 1,-2.6 0,-0.3');
-      var nx=at.x+3+i*2.5,ny=at.y-14;
-      await anim(600,function(k){note.setAttribute('x',(nx+k*4).toFixed(2));note.setAttribute('y',(ny-k*7).toFixed(2));note.setAttribute('opacity',(k<.2?k*5:1-(k-.2)/.8).toFixed(2));
+      var nx=at.x+3+i*3,ny=at.y-13;
+      await anim(700,function(k){note.setAttribute('x',(nx+k*5).toFixed(2));note.setAttribute('y',(ny-k*9).toFixed(2));note.setAttribute('opacity',(k<.2?k*5:1-(k-.2)/.8).toFixed(2));
         if(k>.25)beakF.setAttribute('points','-0.9,-2.4 0.9,-2.4 0,-0.8');});
     }
-    note.setAttribute('opacity','0');await wait(400);
-    front.style.display='none';side.style.display='';flip.setAttribute('transform',dir<0?'scale(-1,1)':'');
+    note.setAttribute('opacity','0');await wait(400);faceUser(false);
+  }
+  async function watchWhileBusy(){
+    if(!busy())return;
+    faceUser(true);
+    while(busy())await wait(500);
+    await wait(600);faceUser(false);
+  }
+  async function trip(){              // one leg: to the dome, sing, on to the far pole, turn around
+    if(!(await fly({x:DOME.x,y:DOME.y})))return;
+    if(busy())return;
+    await sing();if(busy())return;
+    if(!(await fly(dir>0?R:L)))return;
+    await wait(500);dir=-dir;place(at.x,at.y,dir);
   }
   async function loop(){
-    place(at.x,at.y,dir);
-    await wait(2500);                                   // a short pause after the site opens
+    place(at.x,at.y,dir);await wait(2500);
     while(true){
       if(document.hidden){await wait(3000);continue;}
-      await fly(DOME);await sing();
-      await fly(dir>0?R:L);
-      await wait(400);dir=-dir;place(at.x,at.y,dir);     // turns around
-      await wait(9000+Math.random()*6000);
+      if(busy()){await watchWhileBusy();continue;}
+      var atPole=Math.abs(at.x-L.x)<1||Math.abs(at.x-R.x)<1;
+      if(!atPole){                    // interrupted earlier: finish the way it was going
+        if(!(await fly(dir>0?R:L)))continue;
+        await wait(500);dir=-dir;place(at.x,at.y,dir);
+      }
+      await trip();
+      await wait(2500+Math.random()*2000);   // short rest, then back the same way
     }
   }
   loop();
