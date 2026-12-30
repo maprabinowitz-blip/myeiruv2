@@ -103,6 +103,11 @@ header{
 .hbtn-ghost:hover{background:rgba(255,255,255,.23);}
 .hbtn-gold{background:var(--gold);color:#fff;}
 .hbtn-gold:hover{filter:brightness(1.1);}
+.hdr-pop{position:absolute;right:0;top:40px;width:250px;background:#fff;color:var(--text);border-radius:14px;box-shadow:0 10px 30px rgba(15,31,56,.25);padding:14px;z-index:2000;text-align:left;animation:fadeIn .15s ease}
+.hp-t{font-weight:700;font-size:.86rem;color:var(--navy);margin-bottom:4px}
+.hp-d{font-size:.76rem;line-height:1.5;color:var(--muted);margin-bottom:10px}
+.hp-b{flex:1;width:100%;padding:7px 10px!important;font-size:.78rem!important}
+.hp-n{font-size:.66rem;color:var(--muted);margin-top:8px}
 .hdr-ico{width:30px;height:30px;min-height:0!important;margin-left:6px;border-radius:50%;background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.25);font-size:.85rem;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s;padding:0}
 .hdr-ico:hover{background:rgba(255,255,255,.26)}
 .signin-pill{display:flex;align-items:center;gap:6px;padding:7px 14px;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.28);border-radius:100px;cursor:pointer;color:#fff;font-size:.8rem;font-weight:500;transition:all .18s;font-family:inherit;}
@@ -667,9 +672,10 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
   </div>
   <div class="hdr-r">
     <!-- admin/contractor actions moved into user pill dropdown -->
-    <div class="signin-pill" id="signinPill" style="padding:0;gap:0;background:none;border:none">
-      <button class="hdr-ico" onclick="goAlerts()" title="Shabbos alerts" aria-label="Shabbos alerts">&#128276;</button>
-      <button class="hdr-ico" onclick="if(!S.user){openModal('vMain');toast('Eiruv contractors: sign in or create an account, then choose Manage your eiruv','ok');}else openContractorApply()" title="For eiruv contractors: sign in or apply" aria-label="Eiruv contractors">&#128736;&#65039;</button>
+    <div class="signin-pill" id="signinPill" style="padding:0;gap:0;background:none;border:none;position:relative">
+      <button class="hdr-ico" onclick="hdrPop('alerts',event)" title="Shabbos alerts" aria-label="Shabbos alerts">&#128276;</button>
+      <button class="hdr-ico" onclick="hdrPop('ct',event)" title="Eiruv contractors" aria-label="Eiruv contractors">&#128736;&#65039;</button>
+      <div class="hdr-pop" id="hdrPop" style="display:none"></div>
     </div>
     <button class="hdr-act" id="hdrAdminBtn" style="display:none" onclick="openAdmin()">&#9881;&#65039; <span>Admin</span></button>
     <button class="hdr-act" id="hdrZonesBtn" style="display:none" onclick="openCtDash()">&#128203; <span>My Zones</span></button>
@@ -1569,7 +1575,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1230.1454]');
+console.log('[MyEiruv build v1230.1455]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -7596,7 +7602,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openAbout();return false">About</a><a href="#" onclick="openContact();return false">Contact</a><a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1230.1454</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1230.1455</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
@@ -7736,6 +7742,24 @@ var PDF_MAPS=[
   }
   loop();
 })();
+</script>
+<script>
+/* Header icons: a small card explaining each, with one clear button */
+function hdrPop(which,ev){
+  if(ev)ev.stopPropagation();
+  var p=document.getElementById('hdrPop');if(!p)return;
+  if(p.style.display!=='none'&&p.dataset.w===which){p.style.display='none';return;}
+  p.dataset.w=which;
+  p.innerHTML=which==='alerts'
+    ?'<div class="hp-t">\ud83d\udd14 Shabbos alerts</div><div class="hp-d">Get an email when an eiruv you follow changes status, so you know before Shabbos.</div>'
+      +'<button class="btn btn-navy hp-b" onclick="hdrPopClose();goAlerts()">Set up alerts</button>'
+    :'<div class="hp-t">\ud83d\udee0\ufe0f Eiruv contractors</div><div class="hp-d">Help run an eiruv? Keep its map, notes and weekly status up to date on MyEiruv.</div>'
+      +'<div style="display:flex;gap:6px"><button class="btn hp-b" onclick="hdrPopClose();openModal(\'vMain\')">Sign in</button><button class="btn btn-navy hp-b" onclick="hdrPopClose();openModal(\'vMain\');setTimeout(function(){try{switchAuthTab(\'su\');}catch(_){}},60)">Sign up</button></div>'
+      +'<div class="hp-n">After signing in, choose \u201cManage your eiruv\u201d to apply.</div>';
+  p.style.display='block';
+}
+function hdrPopClose(){var p=document.getElementById('hdrPop');if(p)p.style.display='none';}
+document.addEventListener('click',function(e){var p=document.getElementById('hdrPop');if(p&&p.style.display!=='none'&&!p.contains(e.target))p.style.display='none';});
 </script>
 </body>
 </html>
