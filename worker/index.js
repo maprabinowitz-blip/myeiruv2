@@ -1631,8 +1631,10 @@ async function eiruvSubmit(env, body, req) {
   const link = _cut(body.link, 400);
   const item = {id: 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(),
     name: _cut(body.name, 120), town: _cut(body.town, 120), link: /^https?:\/\/\S+$/i.test(link) ? link : (link ? 'https://' + link.replace(/^\/+/, '') : ''),
-    note: _cut(body.note, 600), from: _cut(body.from, 120)};
-  if (!item.name && !item.town) return {ok: false, error: 'Please enter the eiruv name or town.'};
+    note: _cut(body.note, 1500), from: _cut(body.from, 120),
+    kind: ['eiruv', 'problem', 'idea', 'other'].includes(body.kind) ? body.kind : 'eiruv', zoneId: _cut(body.zoneId, 80)};
+  if (item.kind === 'eiruv' && !item.name && !item.town) return {ok: false, error: 'Please enter the eiruv name or town.'};
+  if (item.kind !== 'eiruv' && !item.note) return {ok: false, error: 'Please write your message.'};
   const token = await cronToken(env);
   if (!token) return {ok: false, error: 'Could not send right now. Please try again later.'};
   const cur = (await fsGet(env, 'config/eiruvSubmissions', token)) || {};
@@ -1643,7 +1645,7 @@ async function eiruvSubmit(env, body, req) {
   if (env.BREVO_KEY) {
     const e = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     const msg = {sender: {name: 'MyEiruv', email: 'noreply@myeiruv.org'}, to: [{email: env.ADMIN_EMAIL || 'info@myeiruv.org'}],
-      subject: `Eiruv sent in: ${item.name || item.town}`,
+      subject: item.kind === 'eiruv' ? `Eiruv sent in: ${item.name || item.town}` : `${({problem: 'Problem reported', idea: 'Idea', other: 'Message'})[item.kind]}${item.name ? ': ' + item.name : ''} (MyEiruv)`,
       htmlContent: `<p><b>${e(item.name) || '(no name)'}</b>${item.town ? ' · ' + e(item.town) : ''}</p>${item.link ? `<p><a href="${e(item.link)}">${e(item.link)}</a></p>` : ''}${item.note ? `<p>${e(item.note)}</p>` : ''}<p>From: ${e(item.from) || 'no email'}</p><p>Also in MyEiruv → Admin → Updates → Sent in by visitors.</p>`};
     if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(item.from)) msg.replyTo = {email: item.from};
     fetch('https://api.brevo.com/v3/smtp/email', {method: 'POST', headers: {'Content-Type': 'application/json', 'api-key': env.BREVO_KEY}, body: JSON.stringify(msg)}).catch(() => {});

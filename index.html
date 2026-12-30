@@ -1559,7 +1559,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1230.0012]');
+console.log('[MyEiruv build v1230.0905]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -3158,6 +3158,7 @@ function showEruvDetail(id){
     // Boundary/segment notes
     +segNotesHtml
     +shulsInZoneHtml(e)
+    +'<div style="font-size:.72rem;margin:0 0 8px"><a style="color:var(--blue);cursor:pointer" onclick="openContact(\'problem\',\''+e.id+'\')">Report a problem with this eiruv</a></div>'
     +zoneDisclaimerHtml()
     +publicToggleHtml(e)+'<div style="font-size:.7rem;margin:2px 0 8px"><a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="showWidgetCode(\''+e.id+'\')">&#128279; Run this eiruv? Show its status on your website</a></div>'
     // Google Maps embed (if zone has embedUrl)
@@ -4297,7 +4298,7 @@ function renderAdmin(sec){
         var html=fsWarn+'<span class="adm-sec">Overview</span><div class="adm-stats"><div class="sbox"><div class="sbox-n">'+S.eruvin.length+'</div><div class="sbox-l">Zones</div></div><div class="sbox"><div class="sbox-n" style="color:var(--green)">'+up+'</div><div class="sbox-l">Up</div></div><div class="sbox"><div class="sbox-n" style="color:var(--amber)">'+rv+'</div><div class="sbox-l">Review</div></div><div class="sbox"><div class="sbox-n" style="color:var(--red)">'+dn+'</div><div class="sbox-l">Down</div></div></div>';
     html+='<div class="adm-stats" style="margin-top:6px"><div class="sbox"><div class="sbox-n">'+(S.shuls||[]).length+'</div><div class="sbox-l">Shuls</div></div><div class="sbox"><div class="sbox-n">'+users.length+'</div><div class="sbox-l">Users</div></div><div class="sbox"><div class="sbox-n">'+conts.length+'</div><div class="sbox-l">Contractors</div></div></div>';
     if(pend.length){html+='<span class="adm-sec">Pending Applications</span>';pend.forEach(function(u){html+='<div class="acard"><div class="acard-row"><div><div class="acard-nm">'+u.name+'</div><div class="acard-mt">'+u.email+'</div></div><span class="badge b-rv">Pending</span></div><div class="act-row"><button class="act-btn ap" onclick="approveC(\''+u.email+'\')">Approve</button><button class="act-btn ar" onclick="rejectC(\''+u.email+'\')">Reject</button></div></div>';});}
-    html+='<span class="adm-sec" style="margin-top:10px">Eiruvin sent in by visitors</span><div id="eiruvSubList"></div>';
+    html+='<span class="adm-sec" style="margin-top:10px">Sent in by visitors (eiruvin, problems, ideas)</span><div id="eiruvSubList"></div>';
     setTimeout(loadEiruvSubmissions,0);
     html+='<span class="adm-sec" style="margin-top:10px">Zone check</span>';
     html+='<div class="acard"><div class="acard-row"><div><div class="acard-nm">Check all zones</div><div class="acard-mt">Looks at every zone on the site for outlines that cross themselves, repeated points, misplaced exclusions, broken links and zones entered twice. Changes nothing.</div></div></div><div class="act-row"><button class="act-btn ap" onclick="checkZones()">Check all zones</button><button class="act-btn ao" id="zoneCheckCopy" style="display:none" onclick="copyZoneCheck()">Copy report</button><button class="act-btn ao" id="zoneCheckData" style="display:none" onclick="copyZoneData()">Copy faulty outlines</button></div><pre id="zoneCheckOut" style="display:none;margin-top:8px;max-height:260px;overflow:auto;font-size:.68rem;line-height:1.45;white-space:pre-wrap;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:8px 10px;font-family:ui-monospace,Menlo,Consolas,monospace"></pre></div>';
@@ -6892,6 +6893,48 @@ function editShul(id){
     box.remove();toast('Saved','ok');renderAdmin('shuls');
   };
 }
+/* Contact: report a problem, send an idea, or a message */
+function _modal(id,html){
+  var box=document.getElementById(id);if(box)box.remove();
+  box=document.createElement('div');box.id=id;
+  box.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(10,22,40,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+  box.innerHTML='<div style="background:#fff;border-radius:16px;max-width:440px;width:100%;max-height:90vh;overflow:auto;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.3)">'+html+'</div>';
+  box.addEventListener('click',function(ev){if(ev.target===box)box.remove();});
+  document.body.appendChild(box);return box;
+}
+function openContact(kind,zoneId){
+  var z=zoneId?(S.eruvin||[]).find(function(x){return x.id===zoneId;}):null;
+  var opt=function(v,l){return '<option value="'+v+'"'+((kind||'problem')===v?' selected':'')+'>'+l+'</option>';};
+  var box=_modal('contactBox','<form onsubmit="return false">'
+    +'<div style="font-weight:700;font-size:1rem;color:var(--navy)">Contact MyEiruv</div>'
+    +'<div style="font-size:.74rem;color:var(--muted);margin:2px 0 12px">'+(z?'About: <b>'+_esc(z.name)+'</b>':'We read every message.')+'</div>'
+    +'<div class="fg" style="margin-bottom:8px"><label class="lbl">What is it about?</label><select class="fi" id="ct_kind" style="padding:7px 10px;font-size:.82rem">'+opt('problem','Report a problem')+opt('idea','An idea or suggestion')+opt('other','Something else')+'</select></div>'
+    +'<div class="fg" style="margin-bottom:8px"><label class="lbl">Your message</label><textarea class="fi" id="ct_note" rows="4" maxlength="1500" style="padding:8px 10px;font-size:.82rem" placeholder="'+(z?'What looks wrong? e.g. a street, a note or the status':'Tell us what you think')+'"></textarea></div>'
+    +'<div class="fg" style="margin-bottom:8px"><label class="lbl">Your email (optional)</label><input class="fi" id="ct_from" maxlength="120" autocomplete="email" placeholder="so we can reply" style="padding:7px 10px;font-size:.82rem"></div>'
+    +'<div style="font-size:.68rem;color:var(--muted);margin-bottom:10px">Or email us: <a href="mailto:info@myeiruv.org" style="color:var(--blue)">info@myeiruv.org</a></div>'
+    +'<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" style="padding:7px 14px" onclick="document.getElementById(\'contactBox\').remove()">Cancel</button><button type="button" class="btn btn-navy" style="padding:7px 14px" id="ct_send">Send</button></div></form>');
+  document.getElementById('ct_send').onclick=function(){
+    var note=document.getElementById('ct_note').value.trim();
+    if(!note){toast('Please write your message','err');return;}
+    var btn=this;btn.disabled=true;btn.textContent='Sending\u2026';
+    fetch('https://api.myeiruv.org',{method:'POST',headers:{'Content-Type':'application/json','X-Action':'eiruv-submit'},
+      body:JSON.stringify({kind:document.getElementById('ct_kind').value,note:note,from:document.getElementById('ct_from').value.trim(),name:z?z.name:'',zoneId:z?z.id:''})})
+      .then(function(r){return r.json();}).then(function(r){
+        if(r&&r.ok){toast('Thank you! Your message was sent.','ok');box.remove();}
+        else{toast((r&&r.error)||'Could not send. Please try again.','err');btn.disabled=false;btn.textContent='Send';}
+      }).catch(function(){toast('Could not send. Please try again.','err');btn.disabled=false;btn.textContent='Send';});
+  };
+}
+/* About: a short letter to visitors */
+function openAbout(){
+  _modal('aboutBox','<div style="font-weight:700;font-size:1.05rem;color:var(--navy);margin-bottom:10px">Dear friends,</div>'
+    +'<div style="font-size:.84rem;line-height:1.65;color:var(--text)">'
+    +'<p style="margin:0 0 10px">We built MyEiruv to make one thing easier: knowing, before Shabbos, whether you can carry where you are going. Every eiruv on the site comes from the eiruv\u2019s own maps, notes and weekly status, gathered in one place so you don\u2019t have to search for them.</p>'
+    +'<p style="margin:0 0 10px">The work behind every eiruv belongs to the rabbonim, mashgichim and volunteers who build and check it every week. We are grateful to them, and MyEiruv is only a guide to their work. Please always read each eiruv\u2019s notes, check its status, and ask your rav.</p>'
+    +'<p style="margin:0 0 10px">The site is still growing. If you see a mistake, know an eiruv we are missing, or have an idea that would make MyEiruv better, please reach out. We read every message.</p>'
+    +'<p style="margin:0">With thanks,<br><b>The MyEiruv team</b></p></div>'
+    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap"><button type="button" class="btn" style="padding:7px 14px" onclick="document.getElementById(\'aboutBox\').remove()">Close</button><button type="button" class="btn btn-navy" style="padding:7px 14px" onclick="document.getElementById(\'aboutBox\').remove();openContact(\'idea\')">Get in touch</button></div>');
+}
 /* Visitors tell us about an eiruv we don't have */
 function openEiruvSubmit(town){
   var box=document.getElementById('eiruvSubmitBox');if(box)box.remove();
@@ -6929,7 +6972,8 @@ function loadEiruvSubmissions(){
     var list=r.items||[];
     if(!list.length){el.innerHTML='<div style="font-size:.74rem;color:var(--muted)">Nothing waiting.</div>';return;}
     el.innerHTML=list.map(function(x){
-      return '<div class="acard"><div class="acard-nm">'+_esc(x.name||'(no name)')+(x.town?' <span style="font-weight:400;color:var(--muted)">\u00b7 '+_esc(x.town)+'</span>':'')+'</div>'
+      var kl={problem:'\u26a0\ufe0f Problem',idea:'\ud83d\udca1 Idea',other:'\u2709\ufe0f Message'}[x.kind]||'\ud83d\udccd New eiruv';
+      return '<div class="acard"><div style="font-size:.64rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">'+kl+'</div><div class="acard-nm">'+_esc(x.name||(x.kind&&x.kind!=='eiruv'?'General':'(no name)'))+(x.town?' <span style="font-weight:400;color:var(--muted)">\u00b7 '+_esc(x.town)+'</span>':'')+'</div>'
         +(x.link?'<div class="acard-mt"><a href="'+_esc(x.link)+'" target="_blank" rel="noopener" style="color:var(--blue)">'+_esc(x.link)+'</a></div>':'')
         +(x.note?'<div style="font-size:.74rem;margin:3px 0">'+_esc(x.note)+'</div>':'')
         +'<div class="acard-mt">'+_esc(x.from||'no email')+' \u00b7 '+_esc((x.at||'').slice(0,10))+'</div>'
@@ -7540,8 +7584,8 @@ checkResetToken();
     <span class="sf-more">⚠️ <strong style="color:#e8c07a">For information only.</strong> MyEiruv takes no halachic or legal responsibility for any eiruv boundary, status or connection shown. Some eiruvin rely on more lenient opinions that not everyone accepts. Always read each eiruv’s notes. Before carrying on Shabbos, please consult your rav and/or the local eiruv rav or mashgiach.</span>
   </button>
   <nav class="sf-side">
-    <a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1230.0012</span></span>
+    <a href="#" onclick="openAbout();return false">About</a><a href="#" onclick="openContact();return false">Contact</a><a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1230.0905</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
