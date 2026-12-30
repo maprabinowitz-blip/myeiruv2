@@ -128,7 +128,7 @@ header{
 /* ── SIDEBAR ── */
 .sidebar{width:var(--sw);flex-shrink:0;background:#fff;border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;z-index:200;}
 .s-tabs{display:flex;border-bottom:1px solid var(--border);}
-.s-tab{flex:1;padding:10px 3px;text-align:center;font-size:.68rem;font-weight:600;color:var(--muted);cursor:pointer;border:none;background:none;border-bottom:2.5px solid transparent;transition:all .18s;font-family:inherit;letter-spacing:.04em;text-transform:uppercase;}
+.s-tab{flex:1 1 auto;white-space:nowrap;padding:10px 3px;text-align:center;font-size:.68rem;font-weight:600;color:var(--muted);cursor:pointer;border:none;background:none;border-bottom:2.5px solid transparent;transition:all .18s;font-family:inherit;letter-spacing:.02em;text-transform:uppercase;}
 .s-tab.on{color:var(--navy);border-bottom-color:var(--navy);}
 .panel{display:none;flex:1;flex-direction:column;overflow-y:auto;}
 .panel.on{display:flex;}
@@ -502,6 +502,21 @@ header{
   .hdr{padding-top:calc(8px + env(safe-area-inset-top));}
   .sidebar{padding-bottom:env(safe-area-inset-bottom);}
 }
+
+/* Big location button */
+.loc-big{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:8px 0 4px;padding:10px 14px;border:none;border-radius:12px;background:var(--navy);color:#fff;font-weight:600;font-size:.86rem;cursor:pointer;box-shadow:0 2px 8px rgba(15,31,56,.18);font-family:inherit}
+.loc-big:active{transform:scale(.99)}
+.sheet-grip{display:none}
+@media(max-width:768px){
+  /* Phone: the map fills the screen; the panel floats over it as a card that slides up and down */
+  .app{position:relative;display:block}
+  #map{position:absolute !important;inset:0;height:auto !important}
+  .sidebar{position:absolute;left:0;right:0;bottom:var(--footH,0px);height:var(--sheetH,48vh);max-height:calc(100% - 70px);border:none;border-radius:20px 20px 0 0;box-shadow:0 -6px 24px rgba(15,31,56,.16);transition:height .22s ease;z-index:300}
+  .sheet-grip{display:flex;justify-content:center;align-items:center;height:22px;flex-shrink:0;cursor:grab;touch-action:none}
+  .sheet-grip span{width:40px;height:5px;border-radius:3px;background:#cfd6e2}
+  .sidebar .s-tabs{border-top:none}
+  .s-tab{font-size:.68rem;letter-spacing:.02em;padding-left:2px;padding-right:2px}
+}
 @media(max-width:400px){
   .hdr .logo-txt{font-size:.95rem;}
   .stat-pills{flex-wrap:wrap;}
@@ -627,7 +642,7 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
           <div class="u-drop-badge" id="dRole">User</div>
         </div>
         <button class="u-drop-it" onclick="goAlerts()">&#128276; My Alerts</button>
-        <button class="u-drop-it" id="becomeContractorBtn" onclick="closeDrop();openContractorApply()" style="display:none">🔨 Become a Contractor</button>
+        <button class="u-drop-it" id="becomeContractorBtn" onclick="closeDrop();openContractorApply()" style="display:none">🛠 Manage your eiruv</button>
         <div class="u-drop-sep"></div>
         <a class="u-drop-it" href="/privacy.html#delete-account" style="text-decoration:none;box-sizing:border-box">&#128465;&#65039; Delete my account</a>
         <button class="u-drop-it red" onclick="doSignOut()">Sign Out</button>
@@ -637,10 +652,11 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
 </header>
 
 <div class="app">
-  <div class="sidebar">
+  <div class="sidebar" id="sidebar">
+    <div class="sheet-grip" id="sheetGrip" title="Drag to resize"><span></span></div>
     <div class="s-tabs">
-      <button class="s-tab on" onclick="sTab(this,'check')">Check</button>
-      <button class="s-tab" onclick="sTab(this,'route')">Route</button>
+      <button class="s-tab on" onclick="sTab(this,'check')">Check address</button>
+      <button class="s-tab" onclick="sTab(this,'route')">Walk route</button>
       <button class="s-tab" onclick="sTab(this,'status')">Status</button>
       <button class="s-tab" onclick="sTab(this,'alerts')">Alerts</button>
     </div>
@@ -651,9 +667,9 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
         <div class="addr-wrap">
           <svg class="addr-ico" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 6.5a2 2 0 100-4 2 2 0 000 4z" stroke="currentColor" stroke-width="1.1"/><path d="M10 5c0 4-4 6.5-4 6.5S2 9 2 5a4 4 0 018 0z" stroke="currentColor" stroke-width="1.1"/></svg>
           <input id="addrInput" autocomplete="off" aria-autocomplete="list" role="combobox" name="q_addr" data-lpignore="true" data-1p-ignore data-form-type="other" class="fi addr-fi" type="search" placeholder="Address, shul, landmark…" oninput="onType(this.value,'check')" onkeydown="onKey(event,'check')" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
-          <button class="me-btn" onclick="useMyLoc()">&#9901; Me</button>
           <div class="ac-box" id="ac-check"></div>
         </div>
+        <button class="loc-big" type="button" onclick="useMyLoc()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></svg>Check my location</button>
         <div class="result-card" id="resultCard">
           <div class="res-hd">
             <span class="res-icon" id="resIco">&#9989;</span>
@@ -668,8 +684,8 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
     </div>
     <div class="panel" id="panel-route">
       <div class="pb">
-        <h2 class="pt">Check Route</h2>
-        <p class="ps">See if your walking route stays within the eiruv.</p>
+        <h2 class="pt">Walk route</h2>
+        <p class="ps">See on the map whether your Shabbos walk stays inside the eiruv.</p>
         <div class="route-stop">
           <div class="stop-dot sa">A</div>
           <div style="flex:1;position:relative">
@@ -705,8 +721,8 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
     </div>
     <div class="panel" id="panel-alerts">
       <div class="pb">
-        <h2 class="pt">Alert Settings</h2>
-        <p class="ps">Get Shabbos notifications for any eiruv.</p>
+        <h2 class="pt">Shabbos alerts</h2>
+        <p class="ps">Get an email when an eiruv you follow changes status.</p>
         <div id="myAlerts"></div>
         <button class="add-alert-btn" onclick="toggleAlertForm()">+ Add Eiruv Alert</button>
         <div class="alert-form" id="alertForm">
@@ -797,7 +813,7 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
           <div class="fg" style="margin-top:2px">
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.8rem;color:var(--navy)">
               <input type="checkbox" id="rApplyCt" style="width:15px;height:15px;cursor:pointer">
-              <span>Apply to become an eiruv contractor</span>
+              <span>I help run an eiruv (rav, committee or mashgiach) and want to manage it on MyEiruv</span>
             </label>
             <div id="rApplyCtFields" style="display:none;margin-top:8px;padding:10px;background:var(--bg);border-radius:8px;border:1px solid var(--border)">
               <div class="fg"><input class="fi" id="rCtArea" autocomplete="off" placeholder="Service area (e.g. Brooklyn, NY)" style="font-size:.78rem;padding:5px 8px"></div>
@@ -864,7 +880,7 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
     <button class="modal-close" onclick="closeMapImport()">&#10005;</button>
     <div class="modal-body">
       <div class="modal-title">✦ Zone Builder</div>
-      <div class="modal-sub">Upload a map file <em>or</em> just describe the zone in plain language — Describe your zone in plain language and we'll build it on the map for you to fine-tune.</div>
+      <div class="modal-sub">Upload a map file or describe the boundaries in plain language, and we’ll build a zone on the map for you to adjust.</div>
       <div id="mi-step1">
 
         <!-- Upload dropzone -->
@@ -1339,6 +1355,19 @@ function supervisionHtml(z,small){
   return '<div class="st-sup" style="font-size:'+(small?'.74rem':'.8rem')+';margin-top:3px">\ud83d\udcdc Under the supervision of <strong>'+_stEsc(z.supervision)+'</strong></div>';
 }
 // Where to check this eruv's weekly status: its website and/or hotline
+// "Updated Thu 4:15 PM · Check: site ↗" — when the status was set, and where to check it
+function statusWhenHtml(z){
+  if(!z)return '';
+  var t=z.statusAt?new Date(z.statusAt):null,out='';
+  if(t&&!isNaN(t)){
+    var days=(Date.now()-t.getTime())/864e5;
+    var when=days<6.5?t.toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}):t.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    out='Updated '+when;
+  }
+  var src=z.statusUrl?'<a href="'+_stEsc(_stHref(z.statusUrl))+'" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none">'+_stEsc(_stHost(z.statusUrl))+' \u2197</a>':'';
+  if(!out&&!src)return '';
+  return '<div style="font-size:.72rem;color:var(--muted);margin-top:4px">'+[out,src?'Source: '+src:''].filter(Boolean).join(' \u00b7 ')+'</div>';
+}
 function statusSourceHtml(z,small){
   if(!z||(!z.statusUrl&&!z.hotline))return '';
   var fs=small?'.74rem':'.8rem';
@@ -1383,7 +1412,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1229.1609]');
+console.log('[MyEiruv build v1229.2337]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -2170,7 +2199,9 @@ function checkPoint(lng,lat,label){
     document.getElementById('resTitle').textContent=inside?'Inside the Eiruv':'Outside the Eiruv';
     document.getElementById('resSub').innerHTML=inside?'Within '+_stEsc(inside.name)+' · <span style="color:'+SCOL[stOf(inside)]+';font-weight:600">'+ST_LBL[stOf(inside)]+'</span>'+(stOf(inside)!=='up'?statusSourceHtml(inside,true):''):'Not within any known eiruv boundary';
   }
+  if(inside&&allInside.length<=1)document.getElementById('resSub').insertAdjacentHTML('beforeend',statusWhenHtml(inside));
   if(inside||allInside.length>1)document.getElementById('resSub').insertAdjacentHTML('beforeend','<div style="font-size:.72rem;margin-top:5px;color:#8a5a00">\ud83d\udccc Always read the notes for '+(allInside.length>1?'each eiruv':'this eiruv')+' before carrying.</div>');
+  try{window._sheetAtLeast&&window._sheetAtLeast(1);}catch(_){}
   document.getElementById('seeFullBtn').style.display=inside?'flex':'none';
   document.getElementById('planRouteBtn').style.display=inside?'flex':'none';
   // Show nearby notes
@@ -7347,7 +7378,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1229.1609</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1229.2337</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
@@ -7366,11 +7397,10 @@ checkResetToken();
     .site-foot{flex-wrap:wrap;gap:2px 12px;padding:4px 12px}
     .site-foot .sf-main{cursor:pointer}
     .site-foot .sf-warn{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .site-foot .sf-more{display:none}
-    .site-foot.open .sf-warn{white-space:normal}
-    .site-foot.open .sf-more{display:block}
+    .site-foot .sf-more{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .site-foot.open .sf-more{white-space:normal}
     .site-foot .sf-side{width:100%;justify-content:flex-start;gap:12px;font-size:.58rem}
-    .app{padding-bottom:40px}
+    .app{padding-bottom:0}
   }
 </style>
 <script>
@@ -7436,6 +7466,32 @@ var PDF_MAPS=[
     map.on('moveend',upd);upd();
   }
   start();
+})();
+</script>
+<script>
+/* Phone: drag or tap the grip to move the floating panel between small, half and tall */
+(function(){
+  var mq=window.matchMedia('(max-width:768px)');
+  var sb=document.getElementById('sidebar'),grip=document.getElementById('sheetGrip');
+  if(!sb||!grip)return;
+  var stops=function(){var h=document.querySelector('.app').clientHeight;return [Math.min(230,h*.4),h*.5,h-80];};
+  var cur=1;
+  function setH(px,anim){sb.style.transition=anim===false?'none':'';document.documentElement.style.setProperty('--sheetH',Math.round(px)+'px');pad();}
+  function pad(){try{if(typeof map!=='undefined'&&map.setPadding&&mq.matches)map.setPadding({top:60,bottom:Math.min(sb.offsetHeight,window.innerHeight*.6),left:0,right:0});}catch(_){}}
+  function foot(){var f=document.getElementById('site-footer');document.documentElement.style.setProperty('--footH',(mq.matches&&f?f.offsetHeight:0)+'px');}
+  function go(i){cur=Math.max(0,Math.min(2,i));setH(stops()[cur]);}
+  var y0=null,h0=0,moved=false;
+  grip.addEventListener('pointerdown',function(e){if(!mq.matches)return;y0=e.clientY;h0=sb.offsetHeight;moved=false;grip.setPointerCapture(e.pointerId);});
+  grip.addEventListener('pointermove',function(e){if(y0===null)return;var d=y0-e.clientY;if(Math.abs(d)>4)moved=true;setH(Math.max(120,h0+d),false);});
+  grip.addEventListener('pointerup',function(e){if(y0===null)return;var h=sb.offsetHeight;y0=null;
+    if(!moved){go(cur===2?0:cur+1);return;}
+    var st=stops(),best=0;st.forEach(function(v,i){if(Math.abs(v-h)<Math.abs(st[best]-h))best=i;});go(best);});
+  // Show more of the panel when there's a result or a list to read
+  window._sheetAtLeast=function(i){if(mq.matches&&cur<i)go(i);};
+  function init(){foot();if(mq.matches)go(cur);else document.documentElement.style.removeProperty('--sheetH');}
+  window.addEventListener('resize',init);
+  if(document.readyState==='complete')init();else window.addEventListener('load',init);
+  setTimeout(init,600);
 })();
 </script>
 </body>
