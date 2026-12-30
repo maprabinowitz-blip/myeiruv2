@@ -475,16 +475,18 @@ header{
 .mapboxgl-ctrl-group{border-radius:8px !important;box-shadow:var(--sh) !important;}
 
 
-.map-note-dot{width:12px;height:12px;border-radius:50%;background:var(--c);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer}
+.map-note-dot{width:16px;height:16px;border-radius:50%;background:var(--c);border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer;color:#fff;font:700 10px/13px system-ui,-apple-system,Segoe UI,Arial,sans-serif;text-align:center}
 .map-note-dot::after{content:'';position:absolute;inset:-10px}
 .map-note-dot:hover{transform:scale(1.25)}
 /* Search result status and notes */
 .res-notes-btn.has-warn{background:#fff;border-color:#f0c9c9;color:#b42318}
 .ns-row{display:flex;gap:7px;align-items:flex-start}
-.ns-ico{width:7px;height:7px;border-radius:50%;margin-top:6px;flex-shrink:0;font-size:0}
+.ns-ico{width:15px;height:15px;border-radius:50%;margin-top:2px;flex-shrink:0;color:#fff;font:700 9px/15px system-ui,-apple-system,Segoe UI,Arial,sans-serif;text-align:center;background:#2f6fd0}
 .ns-item{background:none!important;border:none!important;border-radius:8px;padding:6px 6px!important;margin-bottom:1px!important}
 .ns-item.loc{cursor:pointer}.ns-item.loc:hover{background:#f4f7fb!important}
 .ns-item.lv-warn .ns-ico{background:#e5484d}
+.ns-item.lv-info .ns-ico{background:#b8c2d3}
+.ns-item.lv-info.k-in .ns-ico{background:#2e9e5b}
 .ns-item.lv-caution .ns-ico{background:#f5a623}
 .ns-item.lv-warn .ns-txt,.ns-item.lv-caution .ns-txt{font-size:.78rem;color:var(--text)}
 .ns-txt b{font-weight:600;color:var(--navy)}
@@ -492,7 +494,7 @@ header{
 .ns-item.lv-warn .ns-tag{color:#c0392b!important}
 .ns-item.lv-info .ns-txt{font-size:.72rem;color:var(--muted)}
 .ns-sec{font-size:.62rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:4px 6px 2px;display:flex;align-items:center;gap:6px}
-.ns-sec i{width:7px;height:7px;border-radius:50%;background:#e5484d;display:inline-block}
+.ns-sec i{width:13px;height:13px;border-radius:50%;background:#e5484d;display:inline-block;color:#fff;font:700 8px/13px system-ui,Arial,sans-serif;text-align:center;font-style:normal}
 .ns-more{margin-top:6px;border-top:1px solid var(--border);padding-top:2px}.ns-more summary{cursor:pointer;font-size:.62rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:6px}
 .ns-none{font-size:.74rem;color:var(--muted);padding:4px 6px 6px}
 .ns-item.on{background:#fff6e0!important}
@@ -1396,7 +1398,9 @@ function _noteLevel(text,kind){
   if(kind==='in'||kind==='conn')return /\b(make sure|its own checking)\b/i.test(text||'')?'caution':'info';
   var t=String(text||'');
   if(_NOTE_INFO.test(t.trim()))return 'info';
-  if(_NOTE_WARN.test(t))return 'warn';
+  // one side in, the other side out: that's "be careful", not "can't carry" (a red ✕ would suggest the whole street is out)
+  var tIn=/\b(is|are|IS|ARE) (also )?(included|in the e|within)|\bmay carry\b|\bis part of\b|\bare part of\b|\bwithin the e/i.test(t.replace(/\bnot (be )?(included|within|part of)/gi,''));
+  if(_NOTE_WARN.test(t))return tIn?'caution':'warn';
   if(_NOTE_CAUT.test(t))return 'caution';
   return 'info';
 }
@@ -1463,16 +1467,16 @@ function openZoneNotes(id){
   box.innerHTML='<div class="ns-hd"><div><div class="ns-t">'+_stEsc(e.name)+'</div><div class="ns-s">Notes \u00b7 read before carrying'+(located?' \u00b7 tap a \ud83d\udccd note to see it on the map':'')+'</div></div><button class="ns-x" onclick="closeZoneNotes()" aria-label="Close">\u2715</button></div>'
     +'<div class="ns-list">'+(list.length?(function(){
       var row=function(n,i){
-        var ico=n.level!=='info'?'\u2022':'';
+        var ico=n.level==='warn'?'\u2715':n.level==='caution'?'!':(n.kind==='in'||n.kind==='conn')?'\u2713':'i';
         var tx=_stEsc(n.text),m=tx.match(/^([^:]{2,40}):\s(.+)$/);if(m)tx='<b>'+m[1]+'</b> \u2014 '+m[2];
-        return '<div class="ns-item lv-'+n.level+(n.geo?' loc':'')+'"'+(n.geo?' onclick="showNoteOnMap('+i+')"':'')+'>'
+        return '<div class="ns-item lv-'+n.level+(n.kind==='in'||n.kind==='conn'?' k-in':'')+(n.geo?' loc':'')+'"'+(n.geo?' onclick="showNoteOnMap('+i+')"':'')+'>'
           +'<div class="ns-row">'+(ico?'<span class="ns-ico">'+ico+'</span>':'')+'<div style="flex:1;min-width:0">'
           +((n.tag||n.geo)?'<div class="ns-tag">'+(n.geo?'\ud83d\udccd ':'')+_stEsc(n.tag||'Note')+(n.geos&&n.geos.length>1?' \u00b7 '+n.geos.length+' places':'')+'</div>':'')
           +'<div class="ns-txt">'+tx+'</div></div></div></div>';
       };
       var imp='',oth='';
       list.forEach(function(n,i){if(n.level==='info')oth+=row(n,i);else imp+=row(n,i);});
-      return (imp?'<div class="ns-sec"><i></i>Where you can\u2019t carry \u00b7 be careful</div>'+imp:'<div class="ns-none">No warnings listed. Still read the notes below.</div>')
+      return (imp?'<div class="ns-sec">Read before carrying</div>'+imp:'<div class="ns-none">No warnings listed. Still read the notes below.</div>')
         +(oth?'<details class="ns-more"'+(imp?'':' open')+'><summary>Other information</summary>'+oth+'</details>':'');
     })():'<div class="ns-txt" style="color:var(--muted)">No notes for this eiruv. Still check the boundaries with the eiruv before carrying.</div>')+'</div>';
   document.body.appendChild(box);
@@ -1555,7 +1559,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1230.0008]');
+console.log('[MyEiruv build v1230.0012]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -1933,6 +1937,19 @@ function addExclToMap(eruvId,ex){
    not areas, so they do not change the inside/outside check. */
 var NOTE_LINE_COL={out:'#d94040','in':'#2e9e5b',part:'#e0a800',info:'#2f6fd0',conn:'#2e9e5b'};
 function _nlEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+var NOTE_ZOOM=14,_nlOpenId=null;
+function _nlMin(e){return e&&e.id===_nlOpenId?0:NOTE_ZOOM;}
+/* Show an eiruv's street notes at any zoom while it is open; the rest only when zoomed in close */
+function _noteLinesFocus(id){
+  var prev=_nlOpenId;_nlOpenId=id||null;
+  [prev,_nlOpenId].forEach(function(zid){
+    if(!zid)return;var e=(S.eruvin||[]).find(function(x){return x.id===zid;});if(!e)return;
+    (e.noteLines||[]).forEach(function(_l,i){var lid='eruv-'+zid+'-nl'+i,mz=_nlMin(e);
+      [lid,lid+'-hit'].forEach(function(L){try{if(map.getLayer(L))map.setLayerZoomRange(L,mz,24);}catch(_){}});
+      try{if(map.getLayer(lid+'-sym'))map.setLayerZoomRange(lid+'-sym',Math.max(13,mz),24);}catch(_){}
+    });
+  });
+}
 function addNoteLines(e){
   (e.noteLines||[]).forEach(function(ln,i){
     var lid='eruv-'+e.id+'-nl'+i;
@@ -1948,12 +1965,13 @@ function addNoteLines(e){
     var col=NOTE_LINE_COL[ln.kind]||NOTE_LINE_COL.info;
     map.addSource(lid,{type:'geojson',data:data});
     if(pin){
-      map.addLayer({id:lid,type:'circle',source:lid,paint:{'circle-color':col,'circle-radius':['interpolate',['linear'],['zoom'],11,3,15,7],'circle-stroke-color':'#fff','circle-stroke-width':1.5,'circle-opacity':.95}});
-      map.addLayer({id:lid+'-hit',type:'circle',source:lid,paint:{'circle-color':col,'circle-radius':14,'circle-opacity':0.01}});
+      map.addLayer({id:lid,type:'circle',source:lid,minzoom:_nlMin(e),paint:{'circle-color':col,'circle-radius':['interpolate',['linear'],['zoom'],11,3,13,5,16,8],'circle-stroke-color':'#fff','circle-stroke-width':1.5,'circle-opacity':.95}});
+      try{map.addLayer({id:lid+'-sym',type:'symbol',source:lid,minzoom:Math.max(13,_nlMin(e)),layout:{'text-field':({out:'\u00d7',part:'!','in':'\u2713',conn:'\u2713'}[ln.kind]||'i'),'text-font':['Open Sans Bold','Arial Unicode MS Bold'],'text-size':['interpolate',['linear'],['zoom'],13,8,16,11],'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'#fff'}});}catch(_){}
+      map.addLayer({id:lid+'-hit',type:'circle',source:lid,minzoom:_nlMin(e),paint:{'circle-color':col,'circle-radius':14,'circle-opacity':0.01}});
     }else{
-    map.addLayer({id:lid,type:'line',source:lid,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':col,'line-width':(ln.kind==='out'||ln.kind==='part')?['interpolate',['linear'],['zoom'],12,2.5,16,5]:['interpolate',['linear'],['zoom'],12,1.5,16,3.5],'line-opacity':(ln.kind==='out'||ln.kind==='part')?.95:.75}});
+    map.addLayer({id:lid,type:'line',source:lid,minzoom:_nlMin(e),layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':col,'line-width':(ln.kind==='out'||ln.kind==='part')?['interpolate',['linear'],['zoom'],12,2.5,16,5]:['interpolate',['linear'],['zoom'],12,1.5,16,3.5],'line-opacity':(ln.kind==='out'||ln.kind==='part')?.95:.75}});
     // a wide, nearly invisible copy so the line can be tapped on a phone
-    map.addLayer({id:lid+'-hit',type:'line',source:lid,paint:{'line-color':col,'line-width':18,'line-opacity':0.02}});
+    map.addLayer({id:lid+'-hit',type:'line',source:lid,minzoom:_nlMin(e),paint:{'line-color':col,'line-width':18,'line-opacity':0.02}});
     }
     map.on('click',lid+'-hit',function(ev){
       if(_zoneClicksOff())return;
@@ -2825,7 +2843,7 @@ function planRoute(){
 function toggleMapFs(){S.mapFs=!S.mapFs;document.body.classList.toggle('map-fullscreen',S.mapFs);document.getElementById('fsExit').classList.toggle('on',S.mapFs);setTimeout(function(){map.resize();},350);}
 
 // SIDEBAR
-function clearNoteMarkers(){(S.noteMarkers||[]).forEach(function(m){m.remove();});S.noteMarkers=[];}
+function clearNoteMarkers(){(S.noteMarkers||[]).forEach(function(m){m.remove();});S.noteMarkers=[];try{_noteLinesFocus(null);}catch(_){}}
 function sTab(btn,id){clearNoteMarkers();document.querySelectorAll('.s-tab').forEach(function(t){t.classList.remove('on');});btn.classList.add('on');document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('on');});document.getElementById('panel-'+id).classList.add('on');if(id==='alerts'&&!S.user)setTimeout(function(){openModal('vMain');},200);if(id==='status')checkHereStatus();try{if(!_popNav)history.pushState({tab:id},'',(id==='status'?'/':'/?tab='+id));}catch(e){}}
 function fStatus(btn,f){document.querySelectorAll('.filter-row .chip').forEach(function(c){c.classList.remove('on');});btn.classList.add('on');renderStatus(f);}
 // ── Parsha / Hebrew timestamp ─────────────────────────────────────────────────
@@ -2958,6 +2976,7 @@ function showEruvDetail(id){
 
   // Clear previous note markers
   (S.noteMarkers||[]).forEach(function(m){m.remove();});S.noteMarkers=[];
+  try{_noteLinesFocus(id);}catch(_){}
 
   // Fit zone on map
   if(e.coords&&e.coords.length){
@@ -2977,7 +2996,7 @@ function showEruvDetail(id){
       // a small dot in the note's colour: red = can't carry here, amber = be careful, blue = information
       var lv=_noteLevel((Array.isArray(note)?note:[note]).map(function(x){return String(x).replace(/<[^>]+>/g,' ');}).join(' '));
       var dc=lv==='warn'?'#e5484d':lv==='caution'?'#f5a623':'#2f6fd0';
-      el.className='map-note-dot';el.style.setProperty('--c',dc);el.title='Boundary note';
+      el.className='map-note-dot';el.style.setProperty('--c',dc);el.title=lv==='warn'?'Can\u2019t carry here':lv==='caution'?'Be careful':'Note';el.textContent=lv==='warn'?'\u2715':lv==='caution'?'!':'i';
       (function(n,s,lng,lat,lv,dc){
         el.addEventListener('click',function(ev){
           ev.stopPropagation();
@@ -6643,7 +6662,7 @@ function _renderAllMapData(){
     if(map.getSource&&map.getSource('eruv-'+e.id))try{map.removeSource('eruv-'+e.id);}catch(_){}
     (e.noteLines||[]).forEach(function(_l,i){
       var lid='eruv-'+e.id+'-nl'+i;
-      try{if(map.getLayer(lid+'-hit'))map.removeLayer(lid+'-hit');}catch(_){}
+      try{if(map.getLayer(lid+'-sym'))map.removeLayer(lid+'-sym');}catch(_){}try{if(map.getLayer(lid+'-hit'))map.removeLayer(lid+'-hit');}catch(_){}
       try{if(map.getLayer(lid))map.removeLayer(lid);}catch(_){}
       try{if(map.getSource(lid))map.removeSource(lid);}catch(_){}
     });
@@ -7522,7 +7541,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="#" id="installLink" style="display:none">📲 Get the app</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1230.0008</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1230.0012</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
