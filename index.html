@@ -1587,7 +1587,7 @@ var SEED_SHULS = [];
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
   mapboxgl.setRTLTextPlugin('https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-rtl-text/v0.3.0/mapbox-gl-rtl-text.js',null,true);}catch(_){}
 // Starts on the East Coast, New York and New Jersey down to Florida (or the visitor's town, see below)
-const map=new mapboxgl.Map({container:'map',style:'mapbox://styles/mapbox/light-v11',bounds:[[-83.5,24.8],[-70.5,42.4]],fitBoundsOptions:{padding:10},attributionControl:false,projection:'mercator'});
+const map=new mapboxgl.Map({container:'map',style:'mapbox://styles/mapbox/light-v11',bounds:[[-83.5,24.8],[-70.5,42.4]],fitBoundsOptions:{padding:10},attributionControl:false});
 // If the map box wasn't its full size yet when the map started (e.g. opened in full screen), it zooms out to the whole world.
 // Re-frame the East Coast once it has loaded, unless something else has already moved it.
 map.once('load',function(){try{if(map.getZoom()<3.5){map.resize();map.fitBounds([[-83.5,24.8],[-70.5,42.4]],{padding:10,duration:0});}}catch(_){}});
