@@ -487,6 +487,8 @@ header{
 .map-note-dot:hover{transform:scale(1.25)}
 .zp-help{font-size:.72rem;color:var(--muted);line-height:1.45;margin:0 0 10px;padding:8px 10px;border:1px solid var(--border);border-radius:8px}
 .zp-help a{color:var(--blue);cursor:pointer;font-weight:600}
+.pdf-pin{width:30px;height:30px;border-radius:50%;background:#fff;border:1.5px solid #c9dafc;box-shadow:0 1px 5px rgba(15,31,56,.25);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.pdf-pin:hover{border-color:#2f6fd0}
 /* Search result status and notes */
 .res-notes-btn.has-warn{background:#fff;border-color:#f0c9c9;color:#b42318}
 .ns-row{display:flex;gap:7px;align-items:flex-start}
@@ -715,7 +717,7 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
         <p class="ps">Enter any address, shul, or landmark.</p>
         <div class="addr-wrap">
           <svg class="addr-ico" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 6.5a2 2 0 100-4 2 2 0 000 4z" stroke="currentColor" stroke-width="1.1"/><path d="M10 5c0 4-4 6.5-4 6.5S2 9 2 5a4 4 0 018 0z" stroke="currentColor" stroke-width="1.1"/></svg>
-          <input id="addrInput" autocomplete="off" aria-autocomplete="list" role="combobox" name="q_addr" data-lpignore="true" data-1p-ignore data-form-type="other" class="fi addr-fi" type="search" placeholder="Address, shul, landmark…" oninput="onType(this.value,'check')" onkeydown="onKey(event,'check')" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+          <input id="addrInput" autocomplete="off" aria-autocomplete="list" role="combobox" name="q_addr" data-lpignore="true" data-1p-ignore data-form-type="other" class="fi addr-fi" type="search" placeholder="Address, city" oninput="onType(this.value,'check')" onkeydown="onKey(event,'check')" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
           <button class="me-btn" onclick="useMyLoc()">&#9901; Me</button>
           <div class="ac-box" id="ac-check"></div>
         </div>
@@ -1576,7 +1578,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1231.1053]');
+console.log('[MyEiruv build v1231.1345]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -7630,7 +7632,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openAbout();return false">About</a><a href="#" onclick="openContact();return false">Contact</a><a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1053</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1345</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
@@ -7699,12 +7701,16 @@ var PDF_MAPS=[
     PDF_MAPS.forEach(function(m){
       var el=document.createElement('div');
       el.title=m.name+' — official map (PDF)';
-      el.style.cssText='font-size:18px;cursor:pointer;background:#fff;border-radius:8px;padding:2px 4px;box-shadow:0 1px 4px rgba(0,0,0,.3);line-height:1';
-      el.textContent='📄';
+      // a small eiruv sign (two poles and a wire), shown only when zoomed in over the town
+      el.className='pdf-pin';
+      el.innerHTML='<svg width="18" height="14" viewBox="0 0 18 14" fill="none"><path d="M3 1v12M15 1v12" stroke="#2f6fd0" stroke-width="1.8" stroke-linecap="round"/><path d="M1.5 4h3M13.5 4h3" stroke="#2f6fd0" stroke-width="1.4" stroke-linecap="round"/><path d="M3 4.2Q9 1.8 15 4.2" stroke="#0f1f38" stroke-width="1.2" fill="none"/></svg>';
+      m._el=el;
       new mapboxgl.Marker({element:el,anchor:'center'}).setLngLat(m.at)
         .setPopup(new mapboxgl.Popup({offset:14}).setHTML('<div style="font-size:.8rem;max-width:230px"><div style="font-weight:700;margin-bottom:4px">Official eiruv map</div>'+link(m)+(m.by?'<div style="color:var(--muted);font-size:.7rem;margin-top:4px">'+esc(m.by)+'</div>':'')+'<div style="color:var(--muted);font-size:.68rem;margin-top:6px">Check with the eiruv and your rav before relying on it.</div></div>'))
         .addTo(map);
     });
+    function pinZoom(){var show=map.getZoom()>=12;PDF_MAPS.forEach(function(m){if(m._el)m._el.style.display=show?'flex':'none';});}
+    map.on('zoomend',pinZoom);pinZoom();
     var chip=document.createElement('div');
     chip.id='pdfMapChip';
     chip.style.cssText='display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:18px;z-index:5;background:#fff;border-radius:999px;padding:7px 14px;box-shadow:0 2px 10px rgba(0,0,0,.2);font-size:.78rem;max-width:92vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
