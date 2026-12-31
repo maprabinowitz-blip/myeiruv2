@@ -1581,7 +1581,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1231.1407]');
+console.log('[MyEiruv build v1231.1410]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -7659,7 +7659,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openAbout();return false">About</a><a href="#" onclick="openContact();return false">Contact</a><a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1407</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1410</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
@@ -7820,7 +7820,8 @@ var PDF_MAPS=[
     if(busy())return;
     await sing();if(busy())return;
     if(!(await fly(dir>0?R:L)))return;
-    await wait(500);dir=-dir;place(at.x,at.y,dir);
+    faceUser(true);await wait(1300);           // lands and looks at you
+    dir=-dir;faceUser(false);place(at.x,at.y,dir);
   }
   async function loop(){
     place(at.x,at.y,dir);await wait(2500);
@@ -7830,7 +7831,7 @@ var PDF_MAPS=[
       var atPole=Math.abs(at.x-L.x)<1||Math.abs(at.x-R.x)<1;
       if(!atPole){                    // interrupted earlier: finish the way it was going
         if(!(await fly(dir>0?R:L)))continue;
-        await wait(500);dir=-dir;place(at.x,at.y,dir);
+        faceUser(true);await wait(1300);dir=-dir;faceUser(false);place(at.x,at.y,dir);
       }
       await trip();
       await wait(2500+Math.random()*2000);   // short rest, then back the same way
