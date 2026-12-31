@@ -1609,7 +1609,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1231.1444]');
+console.log('[MyEiruv build v1231.1448]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -3510,7 +3510,9 @@ function doEmail(){
   if(!window._db||!window._db.emailSignIn){err.textContent='Still loading — try again in a moment.';err.style.display='block';return;}
   err.textContent='Signing in…';err.style.display='block';err.style.color='var(--muted)';
 
+  var _siSlow=setTimeout(function(){if(err.textContent==='Signing in\u2026'){err.textContent='No answer from the sign-in server yet. Check your connection, reload the page and try again.';err.style.color='var(--red)';}},20000);
   window._db.emailSignIn(email,pass).then(function(res){
+    clearTimeout(_siSlow);
     if(res.ok){_finishEmailSignIn(email);return;}
     if(res.code==='auth/user-not-found'||res.code==='auth/invalid-credential'||res.code==='auth/invalid-login-credentials'){
       var legacy=getUsers().find(function(u){return u.email.toLowerCase()===email;});
@@ -7695,7 +7697,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openAbout();return false">About</a><a href="#" onclick="openContact();return false">Contact</a><a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1444</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1448</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
