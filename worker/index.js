@@ -18,6 +18,14 @@ export default {
       try { return await publicZones(req, env, allow); }
       catch (e) { return new Response(JSON.stringify({error: String(e && e.message || e)}), {status: 500, headers: {'Content-Type': 'application/json', 'Access-Control-Allow-Origin': allow || ALLOWED[0], 'Vary': 'Origin'}}); }
     }
+    // Rough area of the visitor, from Cloudflare's own lookup of the connection (city level). Used only to open
+    // the map near them. Nothing is stored or logged.
+    if (req.method === 'GET' && new URL(req.url).pathname.replace(/\/+$/,'') === '/where') {
+      const cf = req.cf || {};
+      const lat = parseFloat(cf.latitude), lng = parseFloat(cf.longitude);
+      const out = isFinite(lat) && isFinite(lng) ? {lat: Math.round(lat * 100) / 100, lng: Math.round(lng * 100) / 100, country: cf.country || ''} : {};
+      return new Response(JSON.stringify(out), {headers: {'Content-Type': 'application/json', 'Cache-Control': 'private, no-store', 'Access-Control-Allow-Origin': allow || ALLOWED[0], 'Vary': 'Origin'}});
+    }
     if (req.method !== 'POST') return json({error:'method not allowed'},405,allow);
     if (!allow) return json({error:'forbidden'},403,ALLOWED[0]);
 
