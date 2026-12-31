@@ -1578,7 +1578,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1231.1351]');
+console.log('[MyEiruv build v1231.1358]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -6695,6 +6695,35 @@ function saveCustomZones(){
 function refreshPage(){window.location.reload();}
 
 // ── Render all Firestore data onto the map ───────────────────────────────────
+/* Small name label on each eiruv (shown from town zoom in; labels that would overlap are skipped) */
+function _labelPoint(z){
+  var c=(z.coords||[]).map(function(p){return p&&p.g!==undefined?[p.g,p.a]:p;}).filter(Boolean);
+  if(c.length<3)return z.center||null;
+  // a spot well inside the outline: scan a few horizontal lines and take the middle of the widest inside stretch
+  var minY=1e9,maxY=-1e9;c.forEach(function(p){minY=Math.min(minY,p[1]);maxY=Math.max(maxY,p[1]);});
+  var best=null,bw=-1;
+  for(var r=1;r<10;r++){
+    var y=minY+(maxY-minY)*r/10,xs=[];
+    for(var i=0,j=c.length-1;i<c.length;j=i++){var a=c[i],b=c[j];if((a[1]>y)!==(b[1]>y))xs.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1]));}
+    xs.sort(function(p,q){return p-q;});
+    for(var k=0;k+1<xs.length;k+=2){var w=xs[k+1]-xs[k];if(w>bw){bw=w;best=[(xs[k]+xs[k+1])/2,y];}}
+  }
+  return best||z.center||null;
+}
+function _renderZoneLabels(){
+  if(!map||!map.getStyle)return;
+  var feats=[];
+  (S.eruvin||[]).forEach(function(z){if(!z||!z.name||z.deleted)return;var p=_labelPoint(z);if(!p||!isFinite(p[0])||!isFinite(p[1]))return;
+    feats.push({type:'Feature',properties:{name:String(z.name).replace(/\s*\((KLBD|ASKT|Mishmeres[^)]*)\)\s*$/,'')},geometry:{type:'Point',coordinates:p}});});
+  var data={type:'FeatureCollection',features:feats};
+  if(map.getSource('zone-labels')){map.getSource('zone-labels').setData(data);return;}
+  map.addSource('zone-labels',{type:'geojson',data:data});
+  map.addLayer({id:'zone-labels',type:'symbol',source:'zone-labels',minzoom:10.5,layout:{
+    'text-field':['get','name'],'text-font':['DIN Pro Medium','Arial Unicode MS Regular'],
+    'text-size':['interpolate',['linear'],['zoom'],10.5,10,14,12.5],'text-max-width':9,'text-letter-spacing':0.02,
+    'text-padding':6,'text-allow-overlap':false,'symbol-sort-key':0},
+    paint:{'text-color':'#24406b','text-halo-color':'rgba(255,255,255,.9)','text-halo-width':1.4,'text-opacity':['interpolate',['linear'],['zoom'],10.5,0,11.2,1]}});
+}
 function _renderAllMapData(){
   // Remove all existing eruv layers first (safe check)
   (S._allEruvin||S.eruvin).concat(BASE_ERUVIN).forEach(function(e){
@@ -6716,6 +6745,7 @@ function _renderAllMapData(){
     });}
   });
   S.eruvin.forEach(addEruvToMap);
+  try{_renderZoneLabels();}catch(_){}
   // Always load seed shuls first
   (SEED_SHULS||[]).forEach(addShulToMap);
   // Then Firestore shuls
@@ -7626,7 +7656,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openAbout();return false">About</a><a href="#" onclick="openContact();return false">Contact</a><a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1351</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1358</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
