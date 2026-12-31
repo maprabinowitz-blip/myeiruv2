@@ -1600,7 +1600,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1231.1430]');
+console.log('[MyEiruv build v1231.1437]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -5970,6 +5970,7 @@ function copyZoneCheck(){
    zones to patch and zones to retire. Add an entry here when there is an update
    to run and delete it once it has been applied, so the admin page stays clean. */
 var SEED_UPDATES=[
+  {file:'baltimore-downtown-1',title:'Add the Downtown Baltimore Eruv (B\u2019nai Israel)',desc:'Adds the Downtown Eruv from B\u2019nai Israel\u2019s own map, with its weekly status page (jewishdowntown.org/downtowneruv), phone and email. Separate from the main Baltimore eruv.'},
   {file:'notes-cleanup-1',title:'Jersey Shore Erub: remove a repeated note',desc:'The Wall St note appeared twice in the Jersey Shore Erub notes. Keeps one.'},
   {file:'squankum-monsey-1',title:'Rename Eiruv Mehudar to Squankum Area Eiruv; hide Dexter Park; Monsey Route 202 crossing note',desc:'Renames Eiruv Mehudar to \u201cSquankum Area Eiruv (Lakewood)\u201d and keeps it public. Hides Dexter Park (Section 8) from visitors until the Eiruv of Monsey confirms who supervises it. Adds the Eiruv of Monsey\u2019s rule to Haverstraw, New City and Pomona: no carrying between them at the Route 202 intersection; cross at Concklin Rd or Route 45.'},
   {file:'jackson-pdf-notes',title:'Jackson Eiruv: all 5 sections public, with the official PDF maps and the rest of the map\u2019s notes',desc:'Run after the two Jackson updates. Shows Sections 3 and 5 to the public too (their notes say where the outline is not exact). Each Jackson section\u2019s panel gets a box: \u201cSee the official eiruv map for the exact boundaries and notes\u201d with the PDF (Section 1 also gets its close-up map). Adds what the map says that the site was missing: Rav Chaim Meir Steinmetz, the four mashgichim, how the wires decide which streets are in, and the request to post the map in every home.'},
@@ -7681,7 +7682,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openAbout();return false">About</a><a href="#" onclick="openContact();return false">Contact</a><a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1430</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1437</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
