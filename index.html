@@ -1578,33 +1578,27 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1231.1346]');
+console.log('[MyEiruv build v1231.1351]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
   mapboxgl.setRTLTextPlugin('https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-rtl-text/v0.3.0/mapbox-gl-rtl-text.js',null,true);}catch(_){}
-// Starts on the East Coast, New York down to Florida; the visitor's own area replaces it a moment later when the connection gives one
-const map=new mapboxgl.Map({container:'map',style:'mapbox://styles/mapbox/light-v11',bounds:[[-87.6,24.4],[-69.6,45.6]],fitBoundsOptions:{padding:20},attributionControl:false});
+// Starts on the East Coast, New York and New Jersey down to Florida (or the visitor's town, see below)
+const map=new mapboxgl.Map({container:'map',style:'mapbox://styles/mapbox/light-v11',bounds:[[-83.5,24.8],[-70.5,42.4]],fitBoundsOptions:{padding:10},attributionControl:false});
 map.addControl(new mapboxgl.NavigationControl({showCompass:false}),'bottom-right');
-/* Open the map near the visitor: Cloudflare's rough, city-level guess from the connection (no location pop-up, nothing stored).
-   Skipped when the link points somewhere (an eiruv page, a search) or once the visitor has moved the map. */
+/* Where the map opens: the visitor's town if they already allowed location for this site (no new pop-up);
+   otherwise the East Coast view set above. Skipped when the link points somewhere or the visitor has moved the map. */
 (function(){
   var moved=false;['dragstart','zoomstart'].forEach(function(ev){map.on(ev,function(e){if(e.originalEvent)moved=true;});});
   if(location.pathname!=='/'&&location.pathname!=='/index.html')return;
   if(location.search||location.hash)return;
-  var ctl=new AbortController();setTimeout(function(){ctl.abort();},2500);
-  fetch('https://api.myeiruv.org/where',{signal:ctl.signal}).then(function(r){return r.json();}).then(function(w){
-    if(moved||!w||!isFinite(w.lat)||!isFinite(w.lng))return;
-    map.jumpTo({center:[w.lng,w.lat],zoom:11});
-    // If there's no eiruv near them, show the nearest area that has eiruvin instead of an empty map
-    var tries=0;(function check(){
+  if(!navigator.permissions||!navigator.geolocation)return;
+  navigator.permissions.query({name:'geolocation'}).then(function(st){
+    if(st.state!=='granted')return;          // never ask on page load
+    navigator.geolocation.getCurrentPosition(function(p){
       if(moved)return;
-      var list=(typeof S!=='undefined'&&S.eruvin)||[];
-      if(!list.length){if(++tries<20)setTimeout(check,500);return;}
-      var best=null,bd=1e9;
-      list.forEach(function(z){var c=z.center;if(!c)return;var dx=(c[0]-w.lng)*Math.cos(w.lat*Math.PI/180),dy=c[1]-w.lat,d=Math.sqrt(dx*dx+dy*dy)*111;if(d<bd){bd=d;best=c;}});
-      if(best&&bd>40)map.flyTo({center:best,zoom:bd>400?9:10,duration:1200});
-    })();
+      map.jumpTo({center:[p.coords.longitude,p.coords.latitude],zoom:12});
+    },function(){},{enableHighAccuracy:false,timeout:5000,maximumAge:600000});
   }).catch(function(){});
 })();
 map.addControl(new mapboxgl.AttributionControl({compact:true}),'bottom-right');
@@ -7632,7 +7626,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openAbout();return false">About</a><a href="#" onclick="openContact();return false">Contact</a><a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1346</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1351</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
