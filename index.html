@@ -1377,6 +1377,21 @@ function zoneDisclaimerHtml(){
 }
 /* Lakewood-area maps are still being checked, so only admins see them. Eiruv Mehudar is the exception. */
 /* Admin: show or hide a Lakewood-area zone for the public (sets publicOk) */
+/* Admin: download an eiruv's outline, excluded areas and notes as a KML file (opens in Google Earth / Google My Maps) */
+function downloadZoneKml(id){
+  var z=(S._allEruvin||S.eruvin||[]).find(function(x){return x.id===id;});if(!z)return;
+  var x=function(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');};
+  var ring=function(c){c=(c||[]).map(function(p){return p&&p.g!==undefined?[p.g,p.a]:p;});if(c.length&&(c[0][0]!==c[c.length-1][0]||c[0][1]!==c[c.length-1][1]))c=c.concat([c[0]]);return c.map(function(p){return p[0]+','+p[1]+',0';}).join(' ');};
+  var pm=function(name,desc,c){return '<Placemark><name>'+x(name)+'</name>'+(desc?'<description>'+x(desc)+'</description>':'')+'<Polygon><outerBoundaryIs><LinearRing><coordinates>'+ring(c)+'</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>';};
+  var meta=['id: '+z.id,z.source?'source: '+z.source:'',z.city?'city: '+z.city:'',z.statusUrl?'status: '+z.statusUrl:'',z.updatedAt?'updated: '+z.updatedAt:''].filter(Boolean).join('\n');
+  var k='<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>'+x(z.name)+'</name><description>'+x(meta+(z.boundaryNotes?'\n\n'+z.boundaryNotes:''))+'</description>'
+    +pm(z.name,z.boundaryNotes||'',z.coords)
+    +(z.exclusions||[]).map(function(e,i){return pm('Not included: '+(e.name||('area '+(i+1))),e.note||'',e.coords);}).join('')
+    +'</Document></kml>';
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([k],{type:'application/vnd.google-earth.kml+xml'}));
+  a.download=(z.name||z.id).replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')+'.kml';document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1000);
+}
 function publicToggleHtml(e){
   if(!(S.user&&S.user.role==='admin'))return '';
   var shown=!hiddenFromPublic(e),lkw=isLakewoodArea(e);
@@ -1585,7 +1600,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1231.1426]');
+console.log('[MyEiruv build v1231.1430]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -3210,7 +3225,7 @@ function showEruvDetail(id){
     +shulsInZoneHtml(e)
     +'<div class="zp-help"><div>Have information about this eiruv that would help the public, or noticed something that needs correcting?</div><div style="margin-top:3px"><a onclick="openContact(\'other\',\''+e.id+'\')">Share information</a> \u00b7 <a onclick="openContact(\'problem\',\''+e.id+'\')">Report a problem</a></div></div>'
     +zoneDisclaimerHtml()
-    +publicToggleHtml(e)+(S.user&&S.user.role==='admin'?'<div style="font-size:.7rem;margin:2px 0 8px"><a style="color:var(--blue);cursor:pointer" onclick="showWidgetCode(\''+e.id+'\')">&#128279; Status widget code for this eiruv\u2019s website</a></div>':'')
+    +publicToggleHtml(e)+(S.user&&S.user.role==='admin'?'<div style="font-size:.7rem;margin:2px 0 8px"><a style="color:var(--blue);cursor:pointer" onclick="showWidgetCode(\''+e.id+'\')">&#128279; Status widget code for this eiruv\u2019s website</a> \u00b7 <a style="color:var(--blue);cursor:pointer" onclick="downloadZoneKml(\''+e.id+'\')">\u2b07 Download outline (KML)</a></div>':'')
     // Google Maps embed (if zone has embedUrl)
     // Donate
     +(e.donateUrl?'<a href="'+e.donateUrl+'" target="_blank" style="display:inline-flex;align-items:center;gap:5px;padding:6px 14px;background:#fff0f3;border:1px solid #ffb3c1;border-radius:20px;color:#c0284a;font-size:.78rem;font-weight:600;text-decoration:none;margin-bottom:12px">❤️ Support This Eiruv</a><br>':'')
@@ -7666,7 +7681,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openAbout();return false">About</a><a href="#" onclick="openContact();return false">Contact</a><a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1426</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1430</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
