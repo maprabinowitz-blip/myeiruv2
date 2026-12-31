@@ -110,7 +110,8 @@ async function seedFile(req, env) {
   if (tok) {
     try {
       const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_KEY}`, {
-        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({idToken: tok})
+        // Referer: the web key may be limited to myeiruv.org pages
+        method: 'POST', headers: {'Content-Type': 'application/json', 'Referer': SITE + '/'}, body: JSON.stringify({idToken: tok})
       });
       const u = (((await r.json()).users || [])[0]) || {};
       ok = !!u.emailVerified && ADMIN_EMAILS.includes(String(u.email || '').toLowerCase());
@@ -119,7 +120,7 @@ async function seedFile(req, env) {
     if (!ok) {
       try {
         const f = await fetch('https://firestore.googleapis.com/v1/projects/myer-b23f6/databases/(default)/documents/statusInbox?pageSize=1',
-          {headers: {Authorization: 'Bearer ' + tok}});
+          {headers: {Authorization: 'Bearer ' + tok, Referer: SITE + '/'}});
         ok = f.ok;
       } catch (e) {}
     }

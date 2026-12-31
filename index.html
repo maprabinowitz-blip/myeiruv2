@@ -1240,7 +1240,16 @@ function apiFetch(url,opts){
   var tok=needs&&window._db&&window._db.idToken?window._db.idToken():Promise.resolve('');
   return tok.then(function(t){
     if(t)opts.headers=Object.assign({},opts.headers||{},{Authorization:'Bearer '+t});
-    return fetch(url,opts);
+    return fetch(url,opts).then(function(r){
+      // An update file refused (404/401): the sign-in token may be stale. Get a fresh one and try once more.
+      if(t&&(r.status===404||r.status===401)&&/^\/seed\//.test(url)&&window._db.idToken)
+        return window._db.idToken(true).then(function(t2){
+          if(!t2)return r;
+          var o2=Object.assign({},opts);o2.headers=Object.assign({},opts.headers||{},{Authorization:'Bearer '+t2});
+          return fetch(url,o2);
+        });
+      return r;
+    });
   });
 }
 // NOTE: Store Twilio auth token securely — paste below (will be used only by admin)
@@ -1600,7 +1609,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1231.1437]');
+console.log('[MyEiruv build v1231.1444]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -6095,10 +6104,11 @@ function renderPendingSeeds(el){
     return Promise.race([new Promise(function(res){setTimeout(function(){res({ok:false});},15000);}),apiFetch('/seed/'+u.file+'.json?t='+Date.now())]).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
       .then(function(j){if(j)_seedJson[u.file]=j;return j;});
   })).then(function(js){
-    var todo=[],waiting=[];
+    var todo=[],waiting=[],failed=[];
     SEED_UPDATES.forEach(function(u,i){
       if(done[u.file])return;
-      var st=js[i]?_seedState(js[i]):'todo';
+      if(!js[i]){failed.push(u);return;}
+      var st=_seedState(js[i]);
       if(st==='todo')todo.push(u);else if(st==='blocked')waiting.push(u);
     });
     var html='';
@@ -6109,6 +6119,9 @@ function renderPendingSeeds(el){
       });
     }
     if(waiting.length)html+='<div style="font-size:.74rem;color:var(--muted);margin:4px 0 10px">'+waiting.length+' more update'+(waiting.length>1?'s':'')+' will show here once the zone is on the map: '+waiting.map(function(u){return _stEsc(u.title);}).join('; ')+'.</div>';
+    if(failed.length)html='<div style="font-size:.74rem;color:#b42318;background:#fdecea;border-radius:8px;padding:8px 10px;margin-bottom:10px">'
+      +'Couldn\u2019t check '+failed.length+' update'+(failed.length>1?'s':'')+': the site didn\u2019t accept your sign-in for the update files. '
+      +'<b>Sign out and sign in again</b>, then <a href="#" style="color:#b42318;font-weight:700" onclick="renderPendingSeeds(document.getElementById(\''+el.id+'\'));return false">try again</a>.</div>'+html;
     el.innerHTML=html||'<div style="font-size:.74rem;color:#1a7040;margin-bottom:10px">\u2713 All updates are applied.</div>';
   });
   });
@@ -7395,8 +7408,8 @@ window._db = {
   async sendVerify() {
     try { if (!auth.currentUser) return false; await sendEmailVerification(auth.currentUser); return true; } catch (e) { console.error('sendVerify:', e); return false; }
   },
-  async idToken() {
-    try { return auth.currentUser ? await auth.currentUser.getIdToken() : ''; } catch(e) { return ''; }
+  async idToken(force) {
+    try { return auth.currentUser ? await auth.currentUser.getIdToken(!!force) : ''; } catch(e) { return ''; }
   },
   async seedsApplied() {
     try { const s=await getDoc(doc(db,"config","seedsApplied")); return s.exists()?s.data():{}; } catch(e) { return {}; }
@@ -7682,7 +7695,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openAbout();return false">About</a><a href="#" onclick="openContact();return false">Contact</a><a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1437</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1444</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
