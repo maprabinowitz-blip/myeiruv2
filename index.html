@@ -735,6 +735,7 @@ input.fi:focus{border-color:var(--navy,#1a3055);box-shadow:0 0 0 3px rgba(26,48,
       <div class="pb">
         <h2 class="pt">Check Route</h2>
         <p class="ps">See if your walking route stays within the eiruv.</p>
+        <p style="font-size:.68rem;color:var(--muted);margin:-4px 0 10px;line-height:1.4">The route only shows the eiruv on the map. It doesn’t check sidewalks, traffic or safety — choose a safe way to walk.</p>
         <div class="route-stop">
           <div class="stop-dot sa">A</div>
           <div style="flex:1;position:relative">
@@ -1575,7 +1576,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1230.2101]');
+console.log('[MyEiruv build v1231.0040]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -1677,7 +1678,12 @@ function addEruvToMap(e){
   addNoteLines(e);
 }
 /* While any drawing mode is active the map clicks belong to that tool. */
+// A tap on a pin (shul, PDF map, note) is about that pin only: the eiruv underneath shouldn't open too
+var _pinTapAt=0;
+document.addEventListener('click',function(e){if(e.target&&e.target.closest&&e.target.closest('.mapboxgl-marker'))_pinTapAt=Date.now();},true);
+document.addEventListener('pointerdown',function(e){if(e.target&&e.target.closest&&e.target.closest('.mapboxgl-marker'))_pinTapAt=Date.now();},true);
 function _zoneClicksOff(){
+  if(Date.now()-_pinTapAt<500)return true;
   try{
     if(typeof S!=='undefined'&&(S.exclMode||S.segNoteMode))return true;
     if(typeof _cd!=='undefined'&&_cd&&_cd.active)return true;
@@ -7598,11 +7604,11 @@ checkResetToken();
 <!-- Footer disclaimer -->
 <div id="site-footer" class="site-foot" role="contentinfo">
   <button class="sf-main" type="button" onclick="this.parentElement.classList.toggle('open')" aria-label="Show the full disclaimer">
-    <span class="sf-more">⚠️ <strong style="color:#e8c07a">For information only.</strong> MyEiruv takes no halachic or legal responsibility for any eiruv boundary, status or connection shown. Some eiruvin rely on more lenient opinions that not everyone accepts. Always read each eiruv’s notes. Before carrying on Shabbos, please consult your rav and/or the local eiruv rav or mashgiach.</span>
+    <span class="sf-more">⚠️ <strong style="color:#e8c07a">For information only.</strong> MyEiruv takes no halachic or legal responsibility for any eiruv boundary, status, connection or walking route shown, and you use the site at your own risk. Some eiruvin rely on more lenient opinions that not everyone accepts. Always read each eiruv’s notes. Before carrying on Shabbos, please consult your rav and/or the local eiruv rav or mashgiach.</span>
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openAbout();return false">About</a><a href="#" onclick="openContact();return false">Contact</a><a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1230.2101</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.0040</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
