@@ -1396,7 +1396,11 @@ function setZonePublic(id,on){
   });
 }
 function hiddenFromPublic(z){if(z.hiddenPublic===true)return true;return isLakewoodArea(z)&&!z.publicOk&&!/mehudar/i.test(z.name||'');}
+// Old "site is being set up" notices saved in some eiruvin's notes: never show them
+var _SETUP_RX=/[^.\n]*(in the pro+c+e+ss of being set ?up|all info(rmation)? is unreliable)[^.\n]*\.?\s*/gi;
+function _cleanZoneText(z){['note','boundaryNotes','statusNote','description'].forEach(function(k){if(typeof z[k]==='string'&&_SETUP_RX.test(z[k])){_SETUP_RX.lastIndex=0;z[k]=z[k].replace(_SETUP_RX,'').trim();}_SETUP_RX.lastIndex=0;});}
 function _applyPublicFilter(){
+  try{(S._allEruvin||S.eruvin||[]).forEach(_cleanZoneText);}catch(_){}
   if(!S._allEruvin||!S._pubFiltered)S._allEruvin=S.eruvin;   // the current list is the full one (an admin may have replaced it)
   // ?public=1 lets an admin see the site exactly as the public does
   var all=S._allEruvin,adm=!!(S.user&&S.user.role==='admin')&&!/[?&]public=1/.test(location.search);
@@ -1548,7 +1552,7 @@ function statusSourceHtml(z,small){
 // One line explaining a status that isn't a plain Up/Down
 function statusExplain(z){
   var s=stOf(z);
-  if(s==='ext')return 'MyEiruv does not track this eiruv’s weekly status. Check with the eiruv before Shabbos.';
+  if(s==='ext')return z.statusUrl?'This eiruv posts its weekly status at '+_stHost(z.statusUrl)+'. Check it before Shabbos.':'This eiruv doesn\u2019t post a weekly status online. Check with the eiruv before Shabbos.';
   if(s==='stale')return 'Last marked up, but not re-confirmed in the past '+STATUS_FRESH_DAYS+' days. Check with the eiruv.';
   if(s==='pending')return 'Not updated yet this week. Last week\u2019s status was posted; this week\u2019s should come before Shabbos. Check with the eiruv.';
   return '';
@@ -1581,7 +1585,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1231.1413]');
+console.log('[MyEiruv build v1231.1426]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -7662,7 +7666,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openAbout();return false">About</a><a href="#" onclick="openContact();return false">Contact</a><a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1413</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1426</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
