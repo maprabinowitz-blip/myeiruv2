@@ -1463,13 +1463,13 @@ function resStatusHtml(e){
   if(st==='up'||st==='down'){
     out='<div class="res-st"><span class="res-pill" style="background:'+SCOL[st]+'">'+(st==='up'?'Up this week':'Down')+'</span>'+_resWhen(e)+'</div>';
   }else{
-    out='<div class="res-st"><span class="res-pill" style="background:#9aa5b8">Status unconfirmed</span>'+_resWhen(e)+'</div>';
+    out='<div class="res-st"><span class="res-pill" style="background:#9aa5b8">'+(stLabel(e)==='Status unverified'?'Status unverified':'Check status with the eiruv')+'</span>'+_resWhen(e)+'</div>';
   }
-  var ver=[];
+  var ver=[],_c=_stContact(e);e=Object.assign({},e,{statusUrl:_c.url,hotline:_c.tel});
   if(e.statusUrl)ver.push('<a href="'+_stEsc(_stHref(e.statusUrl))+'" target="_blank" rel="noopener">'+_stEsc(_stHost(e.statusUrl))+' \u2197</a>');
   if(e.hotline)ver.push('<a href="tel:'+_stEsc(String(e.hotline).replace(/[^0-9+]/g,''))+'" style="white-space:nowrap">\u260e '+_stEsc(e.hotline)+'</a>');
-  if(ver.length)out+='<div class="res-ver">'+(st==='up'?'Status from: ':'Verify status: ')+ver.join(' \u00b7 ')+'</div>';
-  else if(st!=='up'&&st!=='down')out+='<div class="res-ver">Check with the eiruv before Shabbos.</div>';
+  if(ver.length)out+='<div class="res-ver">'+(st==='up'?'Status from: ':'Check here: ')+ver.join(' \u00b7 ')+'</div>';
+  else if(st!=='up'&&st!=='down'&&stLabel(e)==='Status unverified')out+='<div class="res-ver">No status line or website is listed for this eiruv, and no update in the past 4 weeks.</div>';
   var nl=_zoneNotes(e),w=nl.filter(function(x){return x.level==='warn';}).length;
   out+='<div class="res-notes"><button type="button" class="res-notes-btn'+(w?' has-warn':'')+'" onclick="openZoneNotes(\''+e.id+'\')">'+(w?'\ud83d\udcdd Notes \u00b7 <span style="color:#e5484d">\u25cf</span> '+w:'\ud83d\udcdd Notes'+(nl.length?' ('+nl.length+')':''))+'</button><span>Always read the notes before carrying.</span></div>';
   return out;
@@ -1568,8 +1568,30 @@ function showNoteOnMap(i){
   document.querySelectorAll('#notesSheet .ns-item').forEach(function(x,j){x.classList.toggle('on',j===i);});
   _noteHlTimer=setTimeout(_clearNoteHl,15000);
 }
+/* Where to check status: the eiruv's status page, its hotline/phone, or a phone number given in its status notes */
+function _stContact(z){
+  if(!z)return {};
+  var tel=z.hotline||z.phone||'';
+  if(!tel){
+    var txt=[z.statusNote,z.boundaryNotes,z.note].filter(Boolean).join('\n');
+    var m=txt.split(/\n|\u2022|\.\s/).filter(function(l){return /status|check|hotline|call|erev shabbos|before shabbos/i.test(l);}).join(' ').match(/\(?\b\d{3}\)?[\s.\-]?\d{3}[\s.\-]\d{4}\b(\s*(ext\.?|x)\s*\d+#?)?/i);
+    if(m)tel=m[0].trim();
+  }
+  return {url:z.statusUrl||'',tel:tel};
+}
+/* Status words for an eiruv. "Check status with the eiruv" when there is somewhere to check;
+   with nowhere to check and no update in 4 weeks: "Status unverified". */
+function stLabel(z){
+  var st=stOf(z);
+  if(st!=='ext')return ST_LBL[st]||'';
+  var c=_stContact(z);if(c.url||c.tel)return 'Check status with the eiruv';
+  var t=z&&z.statusAt?Date.parse(z.statusAt):NaN;
+  return (!isNaN(t)&&Date.now()-t<=28*864e5)?'Check status with the eiruv':'Status unverified';
+}
 function statusSourceHtml(z,small){
-  if(!z||(!z.statusUrl&&!z.hotline))return '';
+  var _c=_stContact(z);
+  if(!z||(!_c.url&&!_c.tel))return '';
+  z=Object.assign({},z,{statusUrl:_c.url,hotline:_c.tel});
   var fs=small?'.74rem':'.8rem';
   var parts=[];
   if(z.statusUrl)parts.push('<a href="'+_stEsc(_stHref(z.statusUrl))+'" target="_blank" rel="noopener" style="color:var(--blue);font-weight:600;text-decoration:none">'+_stEsc(_stHost(z.statusUrl))+' ↗</a>');
@@ -1612,7 +1634,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v0101.0124]');
+console.log('[MyEiruv build v0101.0125]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -1763,7 +1785,7 @@ function showEruvPopup(e,ev){
   }
   var rows=list.map(function(z){
     var st=stOf(z),col=SCOL[st]||'#888';
-    var lbl=ST_LBL[st]||'';
+    var lbl=stLabel(z);
     var sub=[z.city,confirmedText(z)].filter(Boolean).map(_zbEsc).join(' · ');
     var excl=ll&&inExcl(ll[0],ll[1],z);
     return '<div class="zb-row">'
@@ -2221,7 +2243,7 @@ function showLocationStatus(lng,lat){
   if(!all.length){toast('You are not inside any known eiruv','err');return;}
   if(all.length===1){
     var e=all[0];
-    toast(e.name+': '+ST_ICON[stOf(e)]+' '+ST_LBL[stOf(e)],stOf(e)==='up'?'ok':'warn');
+    toast(e.name+': '+ST_ICON[stOf(e)]+' '+stLabel(e),stOf(e)==='up'?'ok':'warn');
     return;
   }
   // Multiple eiruvim - show which are up
@@ -2238,7 +2260,7 @@ function showLocationStatus(lng,lat){
     +'<div style="font-weight:700;color:var(--navy);margin-bottom:10px;">📍 Your Location — '+all.length+' Eiruvim</div>'
     +all.map(function(e){
       var dot=ST_DOT[stOf(e)]||'⚪';
-      var lbl=ST_LBL[stOf(e)];
+      var lbl=stLabel(e);
       return '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);">'
         +'<div style="font-weight:600;">'+e.name+'</div>'
         +'<div>'+dot+' '+lbl+'</div>'
@@ -3186,7 +3208,7 @@ function showEruvDetail(id){
     });
   }
 
-  var lbl=ST_LBL[stOf(e)];
+  var lbl=stLabel(e);
   var ct=(window._fsContractors||[]).find(function(c){return c.email===e.owner;})||(window._fsUsers||[]).find(function(u){return u.email===e.owner;});
 
   var segNotesHtml='';
@@ -7705,7 +7727,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openAbout();return false">About</a><a href="#" onclick="openContact();return false">Contact</a><a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v0101.0124</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v0101.0125</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
