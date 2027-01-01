@@ -1634,7 +1634,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v0101.0125]');
+console.log('[MyEiruv build v0101.1122]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -7044,8 +7044,8 @@ function openContact(kind,zoneId){
   var opt=function(v,l){return '<option value="'+v+'"'+((kind||'problem')===v?' selected':'')+'>'+l+'</option>';};
   var box=_modal('contactBox','<form onsubmit="return false">'
     +'<div style="font-weight:700;font-size:1rem;color:var(--navy)">Contact MyEiruv</div>'
-    +(z?'<div style="font-size:.74rem;color:var(--muted);margin:2px 0 12px">About: <b>'+_esc(z.name)+'</b></div>'
-      :'<div style="font-size:.78rem;line-height:1.55;color:var(--text);margin:8px 0 14px;padding:10px 12px;background:#f6f8fb;border-radius:10px">Dear visitor,<br>MyEiruv is a growing project, built to make eiruv information clear and easy to find. Your feedback helps us improve it. If you notice an error, have information we should add, or have an idea that would make the site more useful, we would be glad to hear from you. Every message is read.</div>')
+    +(z?'<div style="font-size:.74rem;color:var(--muted);margin:2px 0 6px">About: <b>'+_esc(z.name)+'</b></div><div style="font-size:.74rem;line-height:1.5;color:var(--text);margin:0 0 12px;padding:8px 10px;background:#f6f8fb;border-radius:8px">Thank you for helping keep MyEiruv accurate. If anything about this eiruv looks wrong or out of date, please tell us and we will correct it.</div>'
+      :'<div style="font-size:.78rem;line-height:1.55;color:var(--text);margin:8px 0 14px;padding:10px 12px;background:#f6f8fb;border-radius:10px">Dear visitor,<br>MyEiruv was created as a convenience for the community: one simple place to find eiruv boundaries, notes and weekly status. We work hard to keep every detail accurate, but information can change and mistakes can happen.<br><b>If you see anything inaccurate, please let us know</b> so we can correct it quickly for everyone. Ideas and suggestions are always welcome too. Every message is read, and we are truly grateful for your help.</div>')
     +'<div class="fg" style="margin-bottom:8px"><label class="lbl">What is it about?</label><select class="fi" id="ct_kind" style="padding:7px 10px;font-size:.82rem">'+opt('problem','Report a problem')+opt('idea','An idea or suggestion')+opt('manager','I help run an eiruv')+opt('other','Something else')+'</select></div>'
     +'<div class="fg" style="margin-bottom:8px"><label class="lbl">Your message</label><textarea class="fi" id="ct_note" rows="4" maxlength="1500" style="padding:8px 10px;font-size:.82rem" placeholder="'+(z?'What looks wrong? e.g. a street, a note or the status':'Tell us what you think')+'"></textarea></div>'
     +'<div class="fg" style="margin-bottom:8px"><label class="lbl">Your email (optional)</label><input class="fi" id="ct_from" maxlength="120" autocomplete="email" placeholder="so we can reply" style="padding:7px 10px;font-size:.82rem"></div>'
@@ -7069,7 +7069,7 @@ function openAbout(){
     +'<div style="font-size:.84rem;line-height:1.65;color:var(--text)">'
     +'<p style="margin:0 0 10px">We built MyEiruv to make one thing easier: knowing, before Shabbos, whether you can carry where you are going. Every eiruv on the site comes from the eiruv\u2019s own maps, notes and weekly status, gathered in one place so you don\u2019t have to search for them.</p>'
     +'<p style="margin:0 0 10px">The work behind every eiruv belongs to the rabbonim, mashgichim and volunteers who build and check it every week. We are grateful to them, and MyEiruv is only a guide to their work. Please always read each eiruv\u2019s notes, check its status, and ask your rav.</p>'
-    +'<p style="margin:0 0 10px">The site is still growing. If you see a mistake, know an eiruv we are missing, or have an idea that would make MyEiruv better, please reach out. We read every message.</p>'
+    +'<p style="margin:0 0 10px">MyEiruv was created as a convenience, and we take great care to keep it accurate. Still, details can change, so if you ever notice something inaccurate, please let us know and we will fix it right away. The site is still growing. If you see a mistake, know an eiruv we are missing, or have an idea that would make MyEiruv better, please reach out. We read every message.</p>'
     +'<p style="margin:0">With thanks,<br><b>The MyEiruv team</b></p></div>'
     +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap"><button type="button" class="btn" style="padding:7px 14px" onclick="document.getElementById(\'aboutBox\').remove()">Close</button><button type="button" class="btn btn-navy" style="padding:7px 14px" onclick="document.getElementById(\'aboutBox\').remove();openContact(\'idea\')">Get in touch</button></div>');
 }
@@ -7727,7 +7727,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openAbout();return false">About</a><a href="#" onclick="openContact();return false">Contact</a><a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v0101.0125</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v0101.1122</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
