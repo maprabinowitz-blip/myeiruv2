@@ -1199,12 +1199,15 @@ async function pollZoho(env, manual) {
     const rules = [...new Set(zones.map(z => String(z.statusEmailFrom || '').trim().toLowerCase()).filter(Boolean))];
     if (!rules.length) { await fsPatch(env, 'config/zohoStatus', status, token); return {ok: true, found: 0, note: 'No group has a status-email sender set yet.'}; }
     const seen = new Set((await fsListAll(env, 'statusInbox', token)).map(m => m.zohoId).filter(Boolean));
-    // Zoho files many status emails under "Newsletter" or "Notification" instead of the Inbox: read those folders too
+    // Status emails can land anywhere: Inbox, Spam, Newsletter, Notification, Trash or a folder of the admin's own.
+    // Read every folder except the ones holding our own mail (Sent, Drafts, Outbox, Templates).
+    // Only emails from a sender listed on a group are ever opened, so reading Spam is safe.
     let folderIds = cfg.inboxId ? [cfg.inboxId] : [''];
     try {
       const folders = await zohoGet(env, `accounts/${cfg.accountId}/folders`, t.access_token) || [];
-      const extra = folders.filter(f => /^(newsletters?|notifications?|updates|promotions)$/i.test(String(f.folderName || '').trim()))
-        .map(f => String(f.folderId)).filter(id => id && !folderIds.includes(id));
+      const mine = /^(sent|drafts?|outbox|templates?|snoozed)$/i;
+      const extra = folders.filter(f => !mine.test(String(f.folderName || '').trim()) && !mine.test(String(f.folderType || '').trim()))
+        .map(f => String(f.folderId)).filter(id => id && !folderIds.includes(id)).slice(0, 10);
       folderIds = folderIds.concat(extra);
     } catch (e) { /* Inbox only */ }
     const list = [];
