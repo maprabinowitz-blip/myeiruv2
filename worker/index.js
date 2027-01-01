@@ -42,7 +42,7 @@ export default {
       try {
         let r;
         if (action === 'zoho-connect') r = await zohoConnect(env, String(body.code || '').trim(), who);
-        else if (action === 'friday-check') r = await fridayCrossCheck(env, true);
+        else if (action === 'friday-check') r = await fridayCrossCheck(env, true, false, Math.max(0, Number(body.start) || 0));
         else if (action === 'friday-report') r = await fridayReport(env, true);
         else if (action === 'shul-suggestions') r = await shulSuggestions(env);
         else if (action === 'shul-suggestion-done') r = await shulSuggestionDone(env, String(body.id || ''));
@@ -211,11 +211,14 @@ export default {
 
   async scheduled(event, env, ctx) {
     if (event.cron === ZOHO_CRON_FAST || event.cron === ZOHO_CRON_DAILY) {
-      ctx.waitUntil(pollWebsites(env).catch(e => console.log('[web] poll failed:', e && e.message)));
+      const t = new Date(event.scheduledTime || Date.now()), ny = nyHour(t), half = t.getUTCMinutes() % 30 < 15;
+      // ChatGPT double-check, a few groups per run (free-plan request limit): Thursday 6-9pm and Friday 7am-noon
+      // New York time, on the :00 and :30 runs. Those runs skip the status-page round so both fit in one run.
+      const xThu = event.cron === ZOHO_CRON_FAST && t.getUTCDay() === 4 && ny >= 18 && ny <= 20 && half;
+      const xFri = event.cron === ZOHO_CRON_FAST && t.getUTCDay() === 5 && ny >= 7 && ny <= 11 && half;
+      if (xThu || xFri) ctx.waitUntil(fridayCrossCheck(env, false, xThu).catch(e => console.log('[cross-check] failed:', e && e.message)));
+      else ctx.waitUntil(pollWebsites(env).catch(e => console.log('[web] poll failed:', e && e.message)));
       ctx.waitUntil(pollZoho(env, false).catch(e => console.log('[zoho] poll failed:', e && e.message)));
-      const t = new Date(event.scheduledTime || Date.now());
-      if (event.cron === ZOHO_CRON_FAST && t.getUTCDay() === 4 && THURSDAY_CHECK_HOURS.includes(t.getUTCHours()) && t.getUTCMinutes() < 15)
-        ctx.waitUntil(fridayCrossCheck(env, false, true).catch(e => console.log('[thursday-check] failed:', e && e.message)));
       // Friday about noon New York time: email the admin a list of eiruvin still not confirmed
       if (event.cron === ZOHO_CRON_FAST && t.getUTCDay() === 5 && t.getUTCMinutes() < 15 && nyHour(t) === 12)
         ctx.waitUntil(fridayReport(env, false).catch(e => console.log('[friday-report] failed:', e && e.message)));
@@ -225,9 +228,7 @@ export default {
       ctx.waitUntil(runBoundaryWatch(env));
     } else {
       // Free plan allows 5 schedules, so the ChatGPT double-check rides on the Friday-alerts schedule.
-      const h = new Date(event.scheduledTime || Date.now()).getUTCHours();
-      if (FRIDAY_CHECK_HOURS.includes(h))
-        ctx.waitUntil(fridayCrossCheck(env, false).catch(e => console.log('[friday-check] failed:', e && e.message)));
+      // (The ChatGPT double-check now runs in batches on the 15-minute schedule above.)
       ctx.waitUntil(runFridayAlerts(event, env, ctx));
     }
   }
@@ -582,22 +583,29 @@ Reply with JSON only: {"summary":"one sentence","items":[{"zone_id":"...","statu
   if (!r.ok || d.error) throw new Error('ChatGPT: ' + ((d.error && d.error.message) || r.status));
   return JSON.parse(d.choices[0].message.content);
 }
-async function fridayCrossCheck(env, manual, thursday) {
+// Free-plan limit (50 outside requests per run): each run checks a few groups. `start` says where to begin;
+// scheduled runs keep their place in config/fridayCheck and go on every 30 minutes through the morning.
+const CROSSCHECK_GROUPS_PER_RUN = 4;
+async function fridayCrossCheck(env, manual, thursday, start) {
   if (!env.OPENAI_KEY) return {ok: false, error: 'OPENAI_KEY is not set in the worker.'};
   const token = await cronToken(env);
   if (!token) return {ok: false, error: 'The site could not sign in to its database: ' + _cronWhy};
-  try { await pollZoho(env, false); } catch (e) { /* still check with what we have */ }
   const zones = (await fsListAll(env, 'zones', token)).filter(z => !z._deleted);
   const inbox = await fsListAll(env, 'statusInbox', token);
   const weekAgo = Date.now() - 7 * 864e5;
-  const groups = {};
+  const groupsAll = {};
   zones.forEach(z => {
     if (!z.statusUrl && !z.statusEmailFrom) return;
-    const g = z.group || z.name; (groups[g] = groups[g] || []).push(z);
+    const g = z.group || z.name; (groupsAll[g] = groupsAll[g] || []).push(z);
   });
   const mem = (await fsGet(env, 'config/fridayCheck', token)) || {};
   const today = new Date().toISOString().slice(0, 10);
   const seen = mem.date === today ? (mem.sigs || {}) : {};
+  const names = Object.keys(groupsAll).sort();
+  let from = Number.isFinite(start) ? start : (mem.date === today ? (mem.next || 0) : 0);
+  if (from >= names.length) { if (!Number.isFinite(start)) return {ok: true, groups: names.length, start: from, checkedGroups: 0, checked: 0, flags: 0, errors: [], done: true}; from = 0; }
+  const groups = {};
+  names.slice(from, from + CROSSCHECK_GROUPS_PER_RUN).forEach(g => { groups[g] = groupsAll[g]; });
   const flags = [], errors = [];
   let checked = 0;
   for (const [g, zs] of Object.entries(groups)) {
@@ -661,9 +669,13 @@ async function fridayCrossCheck(env, manual, thursday) {
       summary: problem + (summary ? ' — ' + summary : ''), proposals, state: 'pending'
     }, token);
   }
-  await fsPatch(env, 'config/fridayCheck', {date: today, sigs: seen}, token);
-  await fsPatch(env, 'config/zohoStatus', {fridayLast: new Date().toISOString(), fridayGroups: Object.keys(groups).length, fridayFlags: flags.length, fridayErrors: errors.join('\n').slice(0, 600)}, token);
-  if (flags.length && env.BREVO_KEY) {
+  const next = from + Object.keys(groups).length, done = next >= names.length;
+  // Flags from earlier batches of today's pass, so the one email at the end lists them all
+  const dayFlags = (mem.date === today && Array.isArray(mem.flags) ? mem.flags : []).concat(flags).slice(-40);
+  await fsPatch(env, 'config/fridayCheck', {date: today, sigs: seen, next, flags: done ? [] : dayFlags}, token);
+  await fsPatch(env, 'config/zohoStatus', {fridayLast: new Date().toISOString(), fridayGroups: names.length, fridayFlags: dayFlags.length, fridayErrors: errors.join('\n').slice(0, 600)}, token);
+  if (done && dayFlags.length && env.BREVO_KEY && !manual) {
+    flags.length = 0; dayFlags.forEach(f => flags.push(f));
     await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST', headers: {'Content-Type': 'application/json', 'api-key': env.BREVO_KEY},
       body: JSON.stringify({
@@ -674,7 +686,7 @@ async function fridayCrossCheck(env, manual, thursday) {
       })
     }).catch(() => {});
   }
-  return {ok: true, groups: Object.keys(groups).length, checked, flags: flags.length, errors};
+  return {ok: true, groups: names.length, start: from, checkedGroups: Object.keys(groups).length, checked, flags: flags.length, errors, done};
 }
 function shownStatus(z) {
   if (z.status === 'down') return 'down';

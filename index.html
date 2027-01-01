@@ -1633,7 +1633,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v0101.1540]');
+console.log('[MyEiruv build v0101.1603]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -4027,6 +4027,7 @@ function renderWeekAdmin(body){
   var html='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">'
     +'<span class="adm-sec" style="margin:0">This week</span>'
     +'<button class="ct-act" style="background:#e9eef8;color:#3c5384" onclick="zohoPoll()">↻ Check now</button>'
+    +'<button class="ct-act" style="background:#eef6ee;color:#2f6b3a" onclick="fridayCheck()" title="ChatGPT rereads each eiruv\u2019s newest status page or email and compares it with the map">\ud83e\udd16 ChatGPT check</button>'
     +'<a style="font-size:.72rem;color:var(--muted);cursor:pointer;margin-left:8px;text-decoration:underline" onclick="sendFridayReport()" title="The report is also emailed by itself every Friday about noon">Email me the report</a></div>'
     +'<div style="margin-bottom:12px">'+chips+'</div>'
     +'<div id="seedPending"></div>'
@@ -4125,11 +4126,24 @@ function zohoConnect(){
   }).catch(function(){toast('Could not reach the server','err');});
 }
 function fridayCheck(){
-  toast('ChatGPT is double-checking every group…','ok');
-  _zohoCall('friday-check').then(function(r){
-    if(r&&r.ok){toast(r.flags?r.flags+' group(s) need a look — see Waiting for your OK':'All '+r.checked+' checked group(s) match the map'+(r.errors&&r.errors.length?' ('+r.errors.length+' error: '+r.errors[0]+')':''),r.flags?'err':'ok');renderAdmin(_admSec);}
-    else{var msg=(r&&r.error)||'Check failed';toast(msg,'err');_showAdmErr('ChatGPT double-check: '+msg);}
-  }).catch(function(){toast('Could not reach the server','err');});
+  if(window._xBusy){toast('Already checking\u2026','ok');return;}
+  window._xBusy=true;
+  var start=0,flags=0,checked=0,errs=[],calls=0;
+  toast('ChatGPT is double-checking every group\u2026','ok');
+  function step(){
+    calls++;
+    _zohoCall('friday-check',{start:start}).then(function(r){
+      if(!r||!r.ok)throw new Error((r&&r.error)||'Check failed');
+      flags+=r.flags||0;checked+=r.checked||0;(r.errors||[]).forEach(function(e){errs.push(e);});
+      start=(r.start||0)+(r.checkedGroups||0);
+      if(start<(r.groups||0)&&calls<40){toast('ChatGPT checked '+start+' of '+r.groups+' groups\u2026','ok');setTimeout(step,400);return;}
+      window._xBusy=false;
+      toast(flags?flags+' group(s) need a look: see Waiting for your OK':'ChatGPT checked all '+(r.groups||0)+' groups. Everything it could read matches the map'+(errs.length?' ('+errs.length+' could not be read)':'')+'.',flags?'err':'ok');
+      if(errs.length)_showAdmErr('ChatGPT double-check could not read:\n'+errs.slice(0,12).join('\n'));
+      renderAdmin(_admSec);
+    }).catch(function(e){window._xBusy=false;var m=String(e&&e.message||e);toast(m,'err');_showAdmErr('ChatGPT double-check: '+m);});
+  }
+  step();
 }
 function sendFridayReport(){
   toast('Sending the report…','ok');
@@ -7744,7 +7758,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openAbout();return false">About</a><a href="#" onclick="openContact();return false">Contact</a><a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v0101.1540</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v0101.1603</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
