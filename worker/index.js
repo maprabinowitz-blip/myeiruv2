@@ -56,8 +56,9 @@ export default {
         else if (action === 'mail-to-status') r = await mailToStatus(env, String(body.id || ''), String(body.folderId || ''), String(body.group || ''));
         else if (action === 'web-test') r = await webTest(env, String(body.url || '').trim(), String(body.group || ''));
         else if (action === 'status-poll') {
-          const w = await pollWebsites(env);
-          const z = await pollZoho(env, true);
+          // One small batch per call (free-plan request limit); the page calls again for the next batch
+          const w = await pollWebsites(env, 3);
+          const z = body.skipMail ? {found: 0} : await pollZoho(env, true);
           r = {ok: true, web: w, zoho: z, found: (w.found || 0) + (z.found || 0)};
         } else r = await pollZoho(env, true);
         return json(r, r.ok ? 200 : 400, allow);
@@ -236,7 +237,7 @@ export default {
 const BOUNDARY_WATCH_CRON = '0 22 * * THU';
 // Zoho status-email checks (must match wrangler.toml): every 15 min Thu+Fri (UTC), once a day otherwise
 const ZOHO_CRON_FAST = '*/15 * * * THU,FRI';
-const ZOHO_CRON_DAILY = '30 14 * * SUN,MON,TUE,WED,SAT';
+const ZOHO_CRON_DAILY = '30 * * * SUN,MON,TUE,WED,SAT';   // hourly, so every status page gets its turn
 
 /* ── Who is calling ─────────────────────────────────────────────────────────
    Admins: these Google accounts, and only once Google has verified the address.
@@ -1380,13 +1381,22 @@ async function eruvDirectory() {
   return {ok: true, source: 'eruvstat.us', eruvin: list.map(x => ({id: x.id, title: x.title, city: x.city, state: x.state, url: x.url}))};
 }
 
-async function pollWebsites(env) {
+// Cloudflare's free plan lets one run make only 50 outside requests (page reads, AI, database writes).
+// So each run checks a few status pages and remembers where it stopped; the next run carries on from there.
+const WEB_PAGES_PER_RUN = 4;
+async function pollWebsites(env, maxPages) {
   const token = await cronToken(env);
   if (!token) return {ok: false, error: 'The site could not sign in to its database: ' + _cronWhy};
   const zones = (await fsListAll(env, 'zones', token)).filter(z => !z._deleted);
   const pages = groupsByUrl(zones);
+  const keys = Object.keys(pages).sort();
+  const cur = (await fsGet(env, 'config/webCursor', token)) || {};
+  let start = keys.indexOf(cur.last || '') + 1; if (start <= 0 || start >= keys.length) start = 0;
+  const n = Math.min(maxPages || WEB_PAGES_PER_RUN, keys.length);
+  const batch = []; for (let i = 0; i < n; i++) batch.push(keys[(start + i) % keys.length]);
   let found = 0; const errors = [];
-  for (const [key, pg] of Object.entries(pages)) {
+  for (const key of batch) {
+    const pg = pages[key];
     const id = 'web_' + (await sha(key)).slice(0, 24);
     const mem = (await fsGet(env, 'config/' + id, token)) || {};
     const upd = {url: pg.url, lastCheck: new Date().toISOString(), lastError: ''};
@@ -1430,8 +1440,10 @@ async function pollWebsites(env) {
     } catch (e) { upd.lastError = String(e && e.message || e).slice(0, 200); errors.push(pg.url + ': ' + upd.lastError); }
     await fsPatch(env, 'config/' + id, upd, token);
   }
-  await fsPatch(env, 'config/zohoStatus', {webLastPoll: new Date().toISOString(), webPages: Object.keys(pages).length, webErrors: errors.join('\n').slice(0, 800)}, token);
-  return {ok: true, found, pages: Object.keys(pages).length, errors};
+  if (batch.length) await fsPatch(env, 'config/webCursor', {last: batch[batch.length - 1], at: new Date().toISOString()}, token);
+  await fsPatch(env, 'config/zohoStatus', {webLastPoll: new Date().toISOString(), webPages: keys.length, webErrors: errors.join('\n').slice(0, 800)}, token);
+  // start/checked let the admin's "Check now" keep calling until every page has been read once
+  return {ok: true, found, pages: keys.length, start, checked: batch.length, errors};
 }
 // Admin "Test" button: read one status page now, show what it says, change nothing.
 async function webTest(env, url, group) {
