@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<link rel="preconnect" href="https://api.myeiruv.org" crossorigin>
+<script>/* Start downloading the eiruv list right away, before the map and sign-in code load */
+try{window._zonesEarly=fetch('https://api.myeiruv.org/zones').then(function(r){if(!r.ok)throw new Error('zones '+r.status);return r.json();});window._zonesEarly.catch(function(){});}catch(_){}</script>
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
@@ -1609,7 +1612,7 @@ function loadCustomZones(){
 }
 
 // MAP
-console.log('[MyEiruv build v1231.1448]');
+console.log('[MyEiruv build v0101.0124]');
 var SEED_SHULS = [];
 // Lets Hebrew eruv names on the map read right-to-left (loaded only when needed).
 try{if(mapboxgl.getRTLTextPluginStatus&&mapboxgl.getRTLTextPluginStatus()==='unavailable')
@@ -5981,6 +5984,7 @@ function copyZoneCheck(){
    zones to patch and zones to retire. Add an entry here when there is an update
    to run and delete it once it has been applied, so the admin page stays clean. */
 var SEED_UPDATES=[
+  {file:'baltimore-2026',title:'Baltimore Eruv: newly revised 2026 map',desc:'Replaces the old 2011 outline with the eruv\u2019s 2026 map, including the new Greengate Extension (Park School area). Adds the lake as not included, the sidewalk markings on every boundary street (which sidewalk is in), the Sinai Hospital route, and the official PDF map. Status stays on eruvstat.us.'},
   {file:'baltimore-downtown-1',title:'Add the Downtown Baltimore Eruv (B\u2019nai Israel)',desc:'Adds the Downtown Eruv from B\u2019nai Israel\u2019s own map, with its weekly status page (jewishdowntown.org/downtowneruv), phone and email. Separate from the main Baltimore eruv.'},
   {file:'notes-cleanup-1',title:'Jersey Shore Erub: remove a repeated note',desc:'The Wall St note appeared twice in the Jersey Shore Erub notes. Keeps one.'},
   {file:'squankum-monsey-1',title:'Rename Eiruv Mehudar to Squankum Area Eiruv; hide Dexter Park; Monsey Route 202 crossing note',desc:'Renames Eiruv Mehudar to \u201cSquankum Area Eiruv (Lakewood)\u201d and keeps it public. Hides Dexter Park (Section 8) from visitors until the Eiruv of Monsey confirms who supervises it. Adds the Eiruv of Monsey\u2019s rule to Haverstraw, New City and Pomona: no carrying between them at the Route 202 intersection; cross at Concklin Rd or Route 45.'},
@@ -7578,6 +7582,10 @@ window._db = {
     catch (_) { return false; }
   },
   async loadZonesPublic(near) {
+    if (!near && window._zonesEarly) {   // already downloading since the page opened
+      const p = window._zonesEarly; window._zonesEarly = null;
+      try { const d0 = await p; if (d0 && Array.isArray(d0.zones)) return d0.zones; } catch (_) {}
+    }
     const r = await fetch('https://api.myeiruv.org/zones' + (near ? '?near=' + near[0].toFixed(3) + ',' + near[1].toFixed(3) : ''));
     if (!r.ok) throw new Error('zones ' + r.status);
     const d = await r.json();
@@ -7588,7 +7596,7 @@ window._db = {
     // Everyone, admins too, sees the fast cached list first; admins then switch to the live database in the background
     // 1) the area on screen first, so the map fills in right away
     let nearDone = false, fullDone = false;
-    try {
+    if (!window._zonesEarly) try {
       const c = (typeof map !== 'undefined' && map.getCenter) ? map.getCenter() : {lng: -74, lat: 40.65};
       this.loadZonesPublic([c.lng, c.lat]).then(zs => {
         if (fullDone || !zs.length) return;
@@ -7697,7 +7705,7 @@ checkResetToken();
   </button>
   <nav class="sf-side">
     <a href="#" onclick="openAbout();return false">About</a><a href="#" onclick="openContact();return false">Contact</a><a href="#" onclick="openEiruvSubmit('');return false">Add an eiruv</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
-    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v1231.1448</span></span>
+    <span>© <span id="footYear">2026</span> MyEiruv · <span id="buildVer">v0101.0124</span></span>
   </nav>
 </div>
 <script>try{document.getElementById('footYear').textContent=new Date().getFullYear();}catch(_){}</script>
